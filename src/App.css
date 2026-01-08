@@ -11,11 +11,9 @@ body {
     sans-serif;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
-  background: #f5f7fa;
+  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
   min-height: 100vh;
   color: #333;
-  margin: 0;
-  padding: 0;
 }
 
 /* App Layout */
@@ -24,7 +22,6 @@ body {
   flex-direction: column;
   min-height: 100vh;
   background: #f5f7fa;
-  width: 100%;
 }
 
 /* Header */
@@ -51,30 +48,24 @@ body {
   flex: 1;
   padding: 2rem;
   width: 100%;
+  height: 100%;
 }
 
 .main-content {
-  display: grid;
-  grid-template-columns: 1fr;
-  gap: 2rem;
+  display: flex;
   width: 100%;
-  max-width: 1400px;
-  margin: 0 auto;
+  gap: 2rem;
+  height: 100%;
 }
 
-.left-column {
+.left-column,
+.right-column {
+  flex: 1 1 0;
+  min-width: 0;
+  border: none;
   display: flex;
   flex-direction: column;
-}
-
-.right-column {
-  display: none !important;
-  width: 0;
-  height: 0;
-  overflow: hidden;
-  border: none;
-  padding: 0;
-  margin: 0;
+  height: 100%;
 }
 
 /* Sections */
@@ -183,6 +174,21 @@ body {
 }
 
 .btn-success:active:not(:disabled) {
+  transform: translateY(0);
+}
+
+.btn-danger {
+  background: #e53e3e;
+  color: white;
+}
+
+.btn-danger:hover:not(:disabled) {
+  background: #c53030;
+  transform: translateY(-2px);
+  box-shadow: 0 4px 12px rgba(229, 62, 62, 0.3);
+}
+
+.btn-danger:active:not(:disabled) {
   transform: translateY(0);
 }
 
@@ -395,6 +401,19 @@ body {
   font-size: 0.9rem;
 }
 
+/* Remove these sections:
+.reports-section
+.reports-list
+.report-item
+.report-info
+.report-name
+.modal-overlay
+.modal-content
+.modal-header
+.modal-close
+.report-iframe
+*/
+
 /* Responsive Design */
 @media (max-width: 768px) {
   .app-header h1 {
@@ -447,7 +466,9 @@ body {
   border-radius: 8px;
   padding: 1.5rem;
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
-  max-height: calc(100vh - 200px);
+  /* Remove max-height so it fills the column */
+  /* max-height: calc(100vh - 200px); */
+  flex: 1 1 0;
   display: flex;
   flex-direction: column;
 }
@@ -582,20 +603,4 @@ body {
   color: #999;
   padding: 2rem 1rem;
   font-size: 0.9rem;
-}
-
-/* Responsive - Show two columns on larger screens */
-@media (min-width: 1100px) {
-  .main-content {
-    grid-template-columns: 1fr 350px;
-  }
-
-  .right-column {
-    display: flex !important;
-    flex-direction: column;
-    width: auto;
-    height: auto;
-    overflow: visible;
-    grid-column: 2;
-  }
 }

@@ -7,6 +7,9 @@ const API_BASE_URL = 'http://localhost:3000/api';
 function App() {
   // Form inputs
   const [tool, setTool] = useState<AutomationTool>('playwright');
+  const [browser, setBrowser] = useState<string>('chromium');
+  const [browsers, setBrowsers] = useState<string[]>(['chromium', 'firefox', 'webkit']);
+  const [headed, setHeaded] = useState(false);
   const [repoFolder, setRepoFolder] = useState('');
   const [pattern, setPattern] = useState('**/*.spec.ts');
 
@@ -55,6 +58,33 @@ function App() {
       console.error('Failed to fetch runs:', err);
     } finally {
       setLoadingRuns(false);
+    }
+  };
+
+  // Fetch browsers when tool is playwright and repoFolder changes
+  useEffect(() => {
+    if (tool === 'playwright' && repoFolder) {
+      fetchBrowsers();
+    } else {
+      setBrowsers(['chromium', 'firefox', 'webkit']); // Default for other tools
+    }
+  }, [tool, repoFolder]);
+
+  // Fetch browsers from Playwright config
+  const fetchBrowsers = async () => {
+    try {
+      const url = new URL(`${API_BASE_URL}/browsers`);
+      url.searchParams.append('repoFolder', repoFolder);
+      const response = await fetch(url.toString());
+      if (response.ok) {
+        const data = await response.json();
+        setBrowsers(data.browsers);
+        if (!data.browsers.includes(browser)) {
+          setBrowser(data.browsers[0] || 'chromium');
+        }
+      }
+    } catch (err) {
+      console.error('Failed to fetch browsers:', err);
     }
   };
 
@@ -182,6 +212,8 @@ function App() {
           repoFolder,
           workingDirectory: repoFolder,
           tags: Array.from(selectedTags),
+          browser,
+          headed, // <-- Pass headed option
         }),
       });
 
@@ -198,6 +230,28 @@ function App() {
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Error starting run');
       setRunning(false);
+    }
+  };
+
+  // Stop a running test
+  const handleStop = async () => {
+    if (!runId) return;
+
+    try {
+      const response = await fetch(`${API_BASE_URL}/run/${runId}/cancel`, {
+        method: 'POST',
+      });
+
+      if (!response.ok) {
+        const errorData = await response.json();
+        throw new Error(errorData.error || 'Failed to stop run');
+      }
+
+      // Update UI immediately
+      setRunning(false);
+      setLogs(prev => [...prev, '⏹️ Test run cancelled by user']);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Error stopping run');
     }
   };
 
@@ -254,6 +308,15 @@ function App() {
           ]);
           setRunning(false);
           eventSource.close();
+        } else if (runEvent.type === 'cancelled') {
+          // Test cancelled
+          clearTimeout(timeout);
+          setRunning(false);
+          setLogs((prev) => [
+            ...prev,
+            '⏹️ Test run cancelled',
+          ]);
+          eventSource.close();
         }
       } catch (parseError) {
         console.error('Failed to parse event:', parseError);
@@ -277,144 +340,181 @@ function App() {
 
       <main className="app-main">
         <div className="main-content">
-          {/* Left column - Configuration and execution */}
           <div className="left-column">
-          <section className="config-section">
-          <h2>Configuration</h2>
+            <section className="config-section">
+              <h2>Configuration</h2>
 
-          <div className="form-group">
-            <label htmlFor="tool">Automation Tool:</label>
-            <select
-              id="tool"
-              value={tool}
-              onChange={(e) => setTool(e.target.value as AutomationTool)}
-              disabled={running}
-            >
-              <option value="playwright">Playwright</option>
-              <option value="jest">Jest</option>
-              <option value="mocha">Mocha</option>
-            </select>
-          </div>
+              <div className="form-group">
+                <label htmlFor="tool">Automation Tool:</label>
+                <select
+                  id="tool"
+                  value={tool}
+                  onChange={(e) => setTool(e.target.value as AutomationTool)}
+                  disabled={running}
+                >
+                  <option value="playwright">Playwright</option>
+                  <option value="jest">Jest</option>
+                  <option value="mocha">Mocha</option>
+                </select>
+              </div>
 
-          <div className="form-group">
-            <label htmlFor="repoFolder">Repository Folder:</label>
-            <input
-              id="repoFolder"
-              type="text"
-              value={repoFolder}
-              onChange={(e) => setRepoFolder(e.target.value)}
-              placeholder="e.g., E:\\AutomationSuitRunner"
-              disabled={running}
-            />
-          </div>
+              <div className="form-group">
+                <label htmlFor="browser">Browser:</label>
+                <select
+                  id="browser"
+                  value={browser}
+                  onChange={(e) => setBrowser(e.target.value)}
+                  disabled={running}
+                >
+                  {browsers.map((b) => (
+                    <option key={b} value={b}>
+                      {b}
+                    </option>
+                  ))}
+                </select>
+              </div>
 
-          <div className="form-group">
-            <label htmlFor="pattern">Spec Pattern (optional):</label>
-            <input
-              id="pattern"
-              type="text"
-              value={pattern}
-              onChange={(e) => setPattern(e.target.value)}
-              placeholder="e.g., **/*.spec.ts"
-              disabled={running}
-            />
-          </div>
+              <div className="form-group">
+                <label htmlFor="headed" style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', justifyContent: 'space-between' }}>
+                  Headed Mode (show browser window)
+                  <input
+                    type="checkbox"
+                    id="headed"
+                    checked={headed}
+                    onChange={(e) => setHeaded(e.target.checked)}
+                    disabled={running}
+                  />
+                </label>
+              </div>
 
-          <button
-            onClick={handleFetchSpecs}
-            disabled={!repoFolder || loading || running}
-            className="btn btn-primary"
-          >
-            {loading ? 'Fetching...' : 'Fetch Specs'}
-          </button>
-        </section>
+              <div className="form-group">
+                <label htmlFor="repoFolder">Repository Folder:</label>
+                <input
+                  id="repoFolder"
+                  type="text"
+                  value={repoFolder}
+                  onChange={(e) => setRepoFolder(e.target.value)}
+                  placeholder="e.g., E:\\AutomationSuitRunner"
+                  disabled={running}
+                />
+              </div>
 
-        {/* Error Display */}
-        {error && (
-          <div className="error-banner">
-            <span> {error}</span>
-          </div>
-        )}
+              <div className="form-group">
+                <label htmlFor="pattern">Spec Pattern (optional):</label>
+                <input
+                  id="pattern"
+                  type="text"
+                  value={pattern}
+                  onChange={(e) => setPattern(e.target.value)}
+                  placeholder="e.g., **/*.spec.ts"
+                  disabled={running}
+                />
+              </div>
 
-        {/* Specs Selection */}
-        {specs.length > 0 && (
-          <section className="specs-section">
-            <h2>Select Spec File ({specs.length} found)</h2>
-            <div className="form-group">
-              <select
-                value={selectedSpec}
-                onChange={(e) => handleSelectSpec(e.target.value)}
-                disabled={running}
-                className="spec-select"
+              <button
+                onClick={handleFetchSpecs}
+                disabled={!repoFolder || loading || running}
+                className="btn btn-primary"
               >
-                <option value="">-- Select a spec file --</option>
-                {specs.map((spec) => (
-                  <option key={spec.absolutePath} value={spec.relativePath}>
-                    {spec.filename}
-                  </option>
-                ))}
-              </select>
-            </div>
+                {loading ? 'Fetching...' : 'Fetch Specs'}
+              </button>
+            </section>
 
-            {/* Tags Filter */}
-            {tags.length > 0 && (
-              <div className="tags-section">
-                <label>Filter by Tags:</label>
-                <div className="tags-grid">
-                  {tags.map((tag) => (
-                    <button
-                      key={tag.name}
-                      className={`tag-button ${selectedTags.has(tag.name) ? 'selected' : ''}`}
-                      onClick={() => toggleTag(tag.name)}
-                      disabled={running}
-                    >
-                      @{tag.name} ({tag.count})
-                    </button>
-                  ))}
+            {/* Error Display */}
+            {error && (
+              <div className="error-banner">
+                <span> {error}</span>
+              </div>
+            )}
+
+            {/* Specs Selection */}
+            {specs.length > 0 && (
+              <section className="specs-section">
+                <h2>Select Spec File ({specs.length} found)</h2>
+                <div className="form-group">
+                  <select
+                    value={selectedSpec}
+                    onChange={(e) => handleSelectSpec(e.target.value)}
+                    disabled={running}
+                    className="spec-select"
+                  >
+                    <option value="">-- Select a spec file --</option>
+                    {specs.map((spec) => (
+                      <option key={spec.absolutePath} value={spec.relativePath}>
+                        {spec.filename}
+                      </option>
+                    ))}
+                  </select>
                 </div>
-              </div>
-            )}
 
-            <button
-              onClick={handleRun}
-              disabled={!selectedSpec || running}
-              className="btn btn-success"
-            >
-              {running ? 'Running...' : ' Run Test'}
-            </button>
-          </section>
-        )}
-
-        {/* Logs Console */}
-        {(running || logs.length > 0) && (
-          <section className="logs-section">
-            <h2>Test Output</h2>
-            {runId && (
-              <div className="run-info">
-                Run ID: <code>{runId}</code>
-                {exitCode !== null && (
-                  <span className={exitCode === 0 ? 'success' : 'failure'}>
-                    Exit Code: {exitCode}
-                  </span>
-                )}
-              </div>
-            )}
-            <div className="console">
-              {logs.length === 0 ? (
-                <p className="console-placeholder">Waiting for logs...</p>
-              ) : (
-                <>
-                  {logs.map((log, idx) => (
-                    <div key={idx} className="log-line">
-                      {log}
+                {/* Tags Filter */}
+                {tags.length > 0 && (
+                  <div className="tags-section">
+                    <label>Filter by Tags:</label>
+                    <div className="tags-grid">
+                      {tags.map((tag) => (
+                        <button
+                          key={tag.name}
+                          className={`tag-button ${selectedTags.has(tag.name) ? 'selected' : ''}`}
+                          onClick={() => toggleTag(tag.name)}
+                          disabled={running}
+                        >
+                          @{tag.name} ({tag.count})
+                        </button>
+                      ))}
                     </div>
-                  ))}
-                  <div ref={consoleEndRef} />
-                </>
-              )}
-            </div>
-          </section>
-        )}
+                  </div>
+                )}
+
+                <button
+                  onClick={handleRun}
+                  disabled={!selectedSpec || running}
+                  className="btn btn-success"
+                >
+                  {running ? 'Running...' : ' Run Test'}
+                </button>
+              </section>
+            )}
+
+            {/* Logs Console */}
+            {(running || logs.length > 0) && (
+              <section className="logs-section">
+                <h2>Test Output</h2>
+                {runId && (
+                  <div className="run-info">
+                    Run ID: <code>{runId}</code>
+                    {exitCode !== null && (
+                      <span className={exitCode === 0 ? 'success' : 'failure'}>
+                        Exit Code: {exitCode}
+                      </span>
+                    )}
+                    {running && (
+                      <button
+                        onClick={handleStop}
+                        className="btn btn-danger"
+                        style={{ marginLeft: '1rem' }}
+                      >
+                        Stop Test
+                      </button>
+                    )}
+                  </div>
+                )}
+                <div className="console">
+                  {logs.length === 0 ? (
+                    <p className="console-placeholder">Waiting for logs...</p>
+                  ) : (
+                    <>
+                      {logs.map((log, idx) => (
+                        <div key={idx} className="log-line">
+                          {log}
+                        </div>
+                      ))}
+                      <div ref={consoleEndRef} />
+                    </>
+                  )}
+                </div>
+              </section>
+            )}
           </div>
 
           {/* Right column - Run history */}
