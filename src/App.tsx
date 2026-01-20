@@ -1,6 +1,6 @@
 ﻿import { useState, useEffect, useRef } from 'react';
 import './App.css';
-import type { AutomationTool, SpecFile, SpecsResponse, RunResponse, RunEvent, Tag, TagsResponse, RunSummary, RunsResponse } from './types';
+import type { AutomationTool, SpecFile, SpecsResponse, RunResponse, RunEvent, Tag, TagsResponse, RunSummary, RunsResponse, Report, ReportsResponse } from './types';
 
 const API_BASE_URL = 'http://localhost:3000/api';
 
@@ -30,6 +30,10 @@ function App() {
   const [runs, setRuns] = useState<RunSummary[]>([]);
   const [selectedRunDetails, setSelectedRunDetails] = useState<RunSummary | null>(null);
   const [loadingRuns, setLoadingRuns] = useState(false);
+  const [reports, setReports] = useState<Report[]>([]);
+  const [loadingReports, setLoadingReports] = useState(false);
+  const [selectedReport, setSelectedReport] = useState<Report | null>(null);
+  const [expandedFolders, setExpandedFolders] = useState<Set<string>>(new Set());
 
   // Auto-scroll to bottom when logs update
   useEffect(() => {
@@ -331,6 +335,124 @@ function App() {
     };
   };
 
+  // Fetch reports when repoFolder changes
+  useEffect(() => {
+    if (repoFolder) {
+      fetchReports();
+    }
+  }, [repoFolder]);
+
+  // Fetch reports from configured output folder
+  const fetchReports = async () => {
+    setLoadingReports(true);
+    try {
+      const url = new URL(`${API_BASE_URL}/reports`);
+      url.searchParams.append('repoFolder', repoFolder);
+      const response = await fetch(url.toString());
+      if (response.ok) {
+        const data: ReportsResponse = await response.json();
+        setReports(data.reports);
+        console.log(`[fetchReports] Found ${data.reports.length} reports`);
+      }
+    } catch (err) {
+      console.error('Failed to fetch reports:', err);
+    } finally {
+      setLoadingReports(false);
+    }
+  };
+
+  // Toggle folder expansion
+  const toggleFolderExpansion = (folderPath: string) => {
+    const newExpanded = new Set(expandedFolders);
+    if (newExpanded.has(folderPath)) {
+      newExpanded.delete(folderPath);
+    } else {
+      newExpanded.add(folderPath);
+    }
+    setExpandedFolders(newExpanded);
+  };
+
+  // Get parent folder from report path
+  const getParentFolder = (reportPath: string): string => {
+    const parts = reportPath.split('\\');
+    return parts[parts.length - 2] || 'Reports';
+  };
+
+  // Group reports by full path hierarchy
+  const getReportHierarchy = (reportPath: string) => {
+    // Split path and remove empty parts
+    const parts = reportPath.split('\\').filter(p => p);
+    // Find index of 'playwright-report' or similar base folder
+    const reportIndex = parts.findIndex(p => p.includes('report'));
+    if (reportIndex === -1) return { base: 'Reports', path: parts };
+    
+    // Base folder (playwright-report-html, playwright-report-json, etc.)
+    const baseName = parts[reportIndex];
+    // Remaining path hierarchy after base folder
+    let hierarchy = parts.slice(reportIndex + 1);
+    
+    // If hierarchy only contains 'index.html', it's a root-level report
+    if (hierarchy.length === 1 && hierarchy[0] === 'index.html') {
+      hierarchy = [];
+    }
+    
+    return { base: baseName, path: hierarchy };
+  };
+
+  // Organize reports by base folder and their hierarchy
+  const organizedReports = reports.reduce((acc, report) => {
+    const { base, path: hierarchy } = getReportHierarchy(report.path);
+    
+    if (!acc[base]) {
+      acc[base] = [];
+    }
+    
+    acc[base].push({
+      report,
+      hierarchy: hierarchy,
+    });
+    
+    return acc;
+  }, {} as Record<string, Array<{ report: Report; hierarchy: string[] }>>);
+
+  // Get direct reports (index.html at root level) and grouped reports
+  const getDirectAndGroupedReports = () => {
+    const result = {
+      directReports: [] as Array<{ report: Report; hierarchy: string[] }>,
+      groupedByFolder: {} as Record<string, Array<{ report: Report; hierarchy: string[] }>>
+    };
+
+    Object.entries(organizedReports).forEach(([baseName, reportsByFolder]) => {
+      console.log(`[DEBUG] Base folder: ${baseName}, Reports:`, reportsByFolder);
+      
+      reportsByFolder.forEach((item) => {
+        console.log(`[DEBUG] Report: ${item.report.name}, Hierarchy:`, item.hierarchy);
+        
+        // Direct reports: hierarchy is empty (index.html is directly under base folder)
+        if (item.hierarchy.length === 0) {
+          console.log(`[DEBUG] Adding as DIRECT report: ${item.report.name}`);
+          result.directReports.push(item);
+        } 
+        // Grouped reports: organize by first subfolder
+        else {
+          const folderName = item.hierarchy[0] || 'root';
+          console.log(`[DEBUG] Adding to folder: ${folderName}, Report: ${item.report.name}`);
+          if (!result.groupedByFolder[folderName]) {
+            result.groupedByFolder[folderName] = [];
+          }
+          result.groupedByFolder[folderName].push(item);
+        }
+      });
+    });
+
+    console.log(`[DEBUG] Final direct reports:`, result.directReports);
+    console.log(`[DEBUG] Final grouped folders:`, Object.keys(result.groupedByFolder));
+    
+    return result;
+  };
+
+  const { directReports, groupedByFolder } = getDirectAndGroupedReports();
+
   return (
     <div className="app">
       <header className="app-header">
@@ -356,6 +478,18 @@ function App() {
                   <option value="jest">Jest</option>
                   <option value="mocha">Mocha</option>
                 </select>
+              </div>
+
+              <div className="form-group">
+                <label htmlFor="repoFolder">Repository Folder:</label>
+                <input
+                  id="repoFolder"
+                  type="text"
+                  value={repoFolder}
+                  onChange={(e) => setRepoFolder(e.target.value)}
+                  placeholder="e.g., E:\\AutomationSuitRunner"
+                  disabled={running}
+                />
               </div>
 
               <div className="form-group">
@@ -385,18 +519,6 @@ function App() {
                     disabled={running}
                   />
                 </label>
-              </div>
-
-              <div className="form-group">
-                <label htmlFor="repoFolder">Repository Folder:</label>
-                <input
-                  id="repoFolder"
-                  type="text"
-                  value={repoFolder}
-                  onChange={(e) => setRepoFolder(e.target.value)}
-                  placeholder="e.g., E:\\AutomationSuitRunner"
-                  disabled={running}
-                />
               </div>
 
               <div className="form-group">
@@ -517,8 +639,8 @@ function App() {
             )}
           </div>
 
-          {/* Right column - Run history */}
-          <div className="right-column">
+          {/* Middle column - Run history */}
+          <div className="middle-column">
             <section className="runs-history">
               <h2>📋 Run History</h2>
               {loadingRuns && <p className="loading">Loading runs...</p>}
@@ -567,8 +689,101 @@ function App() {
               )}
             </section>
           </div>
+
+          {/* Right column - Reports */}
+          <div className="right-column">
+            {reports.length > 0 && (
+              <section className="reports-section">
+                <h2>📊 {Object.keys(organizedReports)[0]}</h2>
+                <div className="reports-list">
+                  {/* Direct reports (root level) */}
+                  {directReports.length > 0 && (
+                    <>
+                      {directReports.map(({ report }) => (
+                        <div key={report.name} className="report-item-direct">
+                          <div className="report-info">
+                            <span className="report-name">{report.name}</span>
+                            <small>{new Date(report.modifiedAt).toLocaleString()}</small>
+                          </div>
+                          <button
+                            onClick={() => setSelectedReport(report)}
+                            className="btn btn-primary"
+                            style={{ padding: '0.4rem 0.8rem', fontSize: '0.75rem' }}
+                          >
+                            View
+                          </button>
+                        </div>
+                      ))}
+                    </>
+                  )}
+
+                  {/* Grouped reports (in subfolders) */}
+                  {Object.entries(groupedByFolder).map(([folderName, items]) => (
+                    <div key={folderName} className="report-folder-group">
+                      <div className="report-folder-header">
+                        <button
+                          className="folder-toggle"
+                          onClick={() => toggleFolderExpansion(folderName)}
+                          title={expandedFolders.has(folderName) ? 'Collapse' : 'Expand'}
+                        >
+                          {expandedFolders.has(folderName) ? '▼' : '▶'}
+                        </button>
+                        <span className="folder-icon">📁</span>
+                        <span className="folder-name">{folderName}</span>
+                        <span className="folder-count">({items.length})</span>
+                      </div>
+
+                      {expandedFolders.has(folderName) && (
+                        <div className="folder-contents">
+                          {items.map(({ report }) => (
+                            <div key={`${folderName}-${report.path}`} className="report-item">
+                              <div className="report-info">
+                                <span className="report-name">{report.name}</span>
+                                <small>{new Date(report.modifiedAt).toLocaleString()}</small>
+                              </div>
+                              <button
+                                onClick={() => setSelectedReport(report)}
+                                className="btn btn-primary"
+                                style={{ padding: '0.4rem 0.8rem', fontSize: '0.75rem' }}
+                              >
+                                View
+                              </button>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              </section>
+            )}
+            {reports.length === 0 && (
+              <section className="reports-section-empty">
+                <p className="empty-message">No reports available</p>
+              </section>
+            )}
+          </div>
         </div>
       </main>
+
+      {/* Report Modal */}
+      {selectedReport && (
+        <div className="modal-overlay" onClick={() => setSelectedReport(null)}>
+          <div className="modal-content" onClick={(e) => e.stopPropagation()}>
+            <div className="modal-header">
+              <h2>{selectedReport.name}</h2>
+              <button className="modal-close" onClick={() => setSelectedReport(null)}>
+                ✕
+              </button>
+            </div>
+            <iframe
+              src={`${API_BASE_URL}/report-file/index.html?reportPath=${encodeURIComponent(selectedReport.path)}`}
+              title="Playwright Report"
+              className="report-iframe"
+            />
+          </div>
+        </div>
+      )}
 
       <footer className="app-footer">
         <p>Backend running at: {API_BASE_URL}</p>

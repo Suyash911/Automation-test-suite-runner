@@ -65,3 +65,14 @@ export interface RunRequest {
   browser?: string;
   headed?: boolean;
 }
+
+export interface Report {
+  name: string;
+  path: string;
+  createdAt: string;
+  modifiedAt: string;
+}
+
+export interface ReportsResponse {
+  reports: Report[];
+}
