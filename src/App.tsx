@@ -4,6 +4,22 @@ import type { AutomationTool, SpecFile, SpecsResponse, RunResponse, RunEvent, Ta
 
 const API_BASE_URL = 'http://localhost:3000/api';
 
+interface PlaywrightConfigStatus {
+  configFileFound: boolean;
+  configFileName?: string;
+  fullyParallel: {
+    exists: boolean;
+    value?: boolean;
+  };
+  workers: {
+    exists: boolean;
+    type?: 'static' | 'dynamic' | 'unsupportedExpression';
+    value?: number;
+    expression?: string;
+  };
+  error?: string;
+}
+
 function App() {
   // Form inputs
   const [tool, setTool] = useState<AutomationTool>('playwright');
@@ -34,6 +50,20 @@ function App() {
   const [loadingReports, setLoadingReports] = useState(false);
   const [selectedReport, setSelectedReport] = useState<Report | null>(null);
   const [expandedFolders, setExpandedFolders] = useState<Set<string>>(new Set());
+  const [playwrightConfig, setPlaywrightConfig] = useState<PlaywrightConfigStatus | null>(null);
+  const [loadingConfig, setLoadingConfig] = useState(false);
+  const [workersOverride, setWorkersOverride] = useState<number | null>(null);
+  const [overrideWorkers, setOverrideWorkers] = useState(false);
+  const [workersError, setWorkersError] = useState('');
+
+  // Form states
+  const [executionMode, setExecutionMode] = useState<'local' | 'snapshot'>('local');
+  const [gitRepositoryUrl, setGitRepositoryUrl] = useState('');
+  const [gitBranch, setGitBranch] = useState('');
+  const [gitPattern, setGitPattern] = useState('**/*.spec.ts');
+  const [gitBranches, setGitBranches] = useState<string[]>([]);
+  const [loadingBranches, setLoadingBranches] = useState(false);
+  const [branchError, setBranchError] = useState('');
 
   // Auto-scroll to bottom when logs update
   useEffect(() => {
@@ -62,6 +92,38 @@ function App() {
       console.error('Failed to fetch runs:', err);
     } finally {
       setLoadingRuns(false);
+    }
+  };
+
+  // Fetch Playwright config status when repoFolder changes and tool is Playwright
+  useEffect(() => {
+    if (tool === 'playwright' && repoFolder) {
+      fetchPlaywrightConfig();
+    } else {
+      setPlaywrightConfig(null);
+    }
+  }, [tool, repoFolder]);
+
+  // Fetch Playwright configuration from backend
+  const fetchPlaywrightConfig = async () => {
+    setLoadingConfig(true);
+    try {
+      const url = new URL(`${API_BASE_URL}/playwright/config`);
+      url.searchParams.append('repoFolder', repoFolder);
+      const response = await fetch(url.toString());
+      if (response.ok) {
+        const data: PlaywrightConfigStatus = await response.json();
+        setPlaywrightConfig(data);
+        console.log('[fetchPlaywrightConfig] Config data:', data);
+      } else {
+        console.warn('[fetchPlaywrightConfig] Failed to fetch config');
+        setPlaywrightConfig(null);
+      }
+    } catch (err) {
+      console.error('[fetchPlaywrightConfig] Error:', err);
+      setPlaywrightConfig(null);
+    } finally {
+      setLoadingConfig(false);
     }
   };
 
@@ -192,33 +254,82 @@ function App() {
     }
   };
 
+  // Handle workers override input change
+  const handleWorkersOverrideChange = (value: string) => {
+    setWorkersError('');
+    if (value === '') {
+      setWorkersOverride(null);
+      return;
+    }
+
+    const numValue = parseInt(value, 10);
+    if (isNaN(numValue) || numValue < 1) {
+      setWorkersError('Workers must be an integer >= 1');
+      return;
+    }
+    if (!Number.isInteger(numValue)) {
+      setWorkersError('Workers must be an integer');
+      return;
+    }
+    setWorkersOverride(numValue);
+  };
+
   // Start a test run
   const handleRun = async () => {
-    if (!selectedSpec) {
-      setError('Please select a spec file');
-      return;
+    // Validate based on execution mode
+    if (executionMode === 'local') {
+      if (!selectedSpec) {
+        setError('Please select a spec file');
+        return;
+      }
+    } else if (executionMode === 'snapshot') {
+      if (!gitRepositoryUrl) {
+        setError('Please enter a Git repository URL');
+        return;
+      }
+    }
+
+    // If running full suite locally, show a helpful message
+    if (executionMode === 'local' && selectedSpec === 'ALL') {
+      setLogs(['🎯 Running complete suite']);
+    } else {
+      setLogs([]);
     }
 
     setError('');
     setRunning(true);
-    setLogs([]);
     setExitCode(null);
 
     try {
+      const requestBody: any = {
+        mode: executionMode,
+        specPath: selectedSpec,
+        tags: Array.from(selectedTags),
+        browser,
+        headed,
+      };
+
+      if (executionMode === 'local') {
+        requestBody.repoFolder = repoFolder;
+        requestBody.workingDirectory = repoFolder;
+      } else {
+        requestBody.gitRepositoryUrl = gitRepositoryUrl;
+        if (gitBranch) {
+          requestBody.branch = gitBranch;
+        }
+        if (gitPattern) {
+          requestBody.pattern = gitPattern;
+        }
+      }
+
+      if (overrideWorkers && workersOverride !== null) {
+        requestBody.workersOverride = workersOverride;
+      }
+
       const response = await fetch(`${API_BASE_URL}/run`, {
         method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({
-          specPath: selectedSpec,
-          automationTool: tool,
-          repoFolder,
-          workingDirectory: repoFolder,
-          tags: Array.from(selectedTags),
-          browser,
-          headed, // <-- Pass headed option
-        }),
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(requestBody),
       });
 
       if (!response.ok) {
@@ -228,8 +339,6 @@ function App() {
 
       const data: RunResponse = await response.json();
       setRunId(data.runId);
-
-      // Connect to SSE stream
       connectToStream(data.runId);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Error starting run');
@@ -264,7 +373,6 @@ function App() {
     const eventSource = new EventSource(`${API_BASE_URL}/run/${id}/stream`);
     let timeout: ReturnType<typeof setTimeout>;
 
-
     // Set a timeout to force close after 5 minutes
     timeout = setTimeout(() => {
       console.warn('Test run timeout after 5 minutes');
@@ -280,7 +388,13 @@ function App() {
         if (runEvent.type === 'log' && runEvent.message) {
           // Display log message from STDOUT/STDERR
           setLogs(prev => [...prev, runEvent.message as string]);
-        } else if (runEvent.type === 'connected') {
+        } 
+        // Handle snapshot executor step events
+        else if (runEvent.type === 'step') {
+          const stepMessage = runEvent.message || `Step: ${(runEvent as any).step}`;
+          setLogs(prev => [...prev, `📍 ${stepMessage}`]);
+        }
+        else if (runEvent.type === 'connected') {
           // Connection established
           setLogs(prev => [...prev, '📡 Connected to test stream']);
         } else if (runEvent.type === 'start') {
@@ -453,10 +567,141 @@ function App() {
 
   const { directReports, groupedByFolder } = getDirectAndGroupedReports();
 
+  // Render fullyParallel status badge
+  const renderFullyParallelStatus = () => {
+    if (loadingConfig) {
+      return <span className="config-status-loading">Loading...</span>;
+    }
+
+    if (!playwrightConfig) {
+      return <span className="config-status-info">Playwright not selected or repo not configured</span>;
+    }
+
+    if (!playwrightConfig.configFileFound) {
+      return (
+        <div className="config-status-badge config-status-error">
+          📋 Playwright config file not found in repository
+        </div>
+      );
+    }
+
+    if (!playwrightConfig.fullyParallel.exists) {
+      return (
+        <div className="config-status-badge config-status-info">
+          ⚠️ Not defined in playwright.config
+        </div>
+      );
+    }
+
+    const isEnabled = playwrightConfig.fullyParallel.value === true;
+    return (
+      <div className={`config-status-badge ${isEnabled ? 'config-status-success' : 'config-status-warning'}`}>
+        {isEnabled ? '✅ Enabled (true)' : '⏸️ Disabled (false)'}
+      </div>
+    );
+  };
+
+  // Render workers status badge
+  const renderWorkersStatus = () => {
+    if (loadingConfig) {
+      return <span className="config-status-loading">Loading...</span>;
+    }
+
+    if (!playwrightConfig) {
+      return <span className="config-status-info">Playwright not selected or repo not configured</span>;
+    }
+
+    if (!playwrightConfig.configFileFound) {
+      return (
+        <div className="config-status-badge config-status-error">
+          📋 Playwright config file not found in repository
+        </div>
+      );
+    }
+
+    if (!playwrightConfig.workers.exists) {
+      return (
+        <div className="config-status-badge config-status-info">
+          ℹ️ Not defined in playwright.config
+        </div>
+      );
+    }
+
+    if (playwrightConfig.workers.type === 'static') {
+      return (
+        <div className="config-status-badge config-status-success">
+          ✅ Defined in config: {playwrightConfig.workers.value}
+        </div>
+      );
+    }
+
+    if (playwrightConfig.workers.type === 'dynamic') {
+      return (
+        <div className="config-status-badge config-status-warning">
+          <div>🔄 Defined dynamically in config</div>
+          <div className="expression-text">Expression: {playwrightConfig.workers.expression}</div>
+        </div>
+      );
+    }
+
+    return (
+      <div className="config-status-badge config-status-warning">
+        ⚠️ Expression: {playwrightConfig.workers.expression}
+      </div>
+    );
+  };
+
+  // Fetch available branches from Git repository
+  const handleFetchBranches = async () => {
+    if (!gitRepositoryUrl) {
+      setBranchError('Please enter a Git repository URL');
+      return;
+    }
+
+    setLoadingBranches(true);
+    setBranchError('');
+    setGitBranches([]);
+
+    try {
+      const response = await fetch(`${API_BASE_URL}/git/branches`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ gitRepositoryUrl }),
+      });
+
+      if (!response.ok) {
+        // Try to parse JSON error, fallback to text
+        let errText = 'Failed to fetch branches';
+        try {
+          const errJson = await response.json();
+          errText = errJson?.error || JSON.stringify(errJson);
+        } catch {
+          try {
+            errText = await response.text();
+          } catch {
+            /* ignore */
+          }
+        }
+        throw new Error(errText);
+      }
+
+      const data = await response.json();
+      setGitBranches(data.branches || []);
+      
+      if (data.branches && data.branches.length > 0 && !gitBranch) {
+        setGitBranch(data.branches[0]); // Auto-select first branch
+      }
+    } catch (err) {
+      setBranchError(err instanceof Error ? err.message : 'Failed to fetch branches');
+    } finally {
+      setLoadingBranches(false);
+    }
+  };
+
   return (
     <div className="app">
       <header className="app-header">
-        <h1> Automation Suite Runner</h1>
+        <h1>🚀 Automation Suite Runner</h1>
         <p>Run Playwright, Jest, and Mocha specs from your browser</p>
       </header>
 
@@ -466,91 +711,285 @@ function App() {
             <section className="config-section">
               <h2>Configuration</h2>
 
+              {/* Execution Mode Selector */}
               <div className="form-group">
-                <label htmlFor="tool">Automation Tool:</label>
-                <select
-                  id="tool"
-                  value={tool}
-                  onChange={(e) => setTool(e.target.value as AutomationTool)}
-                  disabled={running}
-                >
-                  <option value="playwright">Playwright</option>
-                  <option value="jest">Jest</option>
-                  <option value="mocha">Mocha</option>
-                </select>
-              </div>
-
-              <div className="form-group">
-                <label htmlFor="repoFolder">Repository Folder:</label>
-                <input
-                  id="repoFolder"
-                  type="text"
-                  value={repoFolder}
-                  onChange={(e) => setRepoFolder(e.target.value)}
-                  placeholder="e.g., E:\\AutomationSuitRunner"
-                  disabled={running}
-                />
-              </div>
-
-              <div className="form-group">
-                <label htmlFor="browser">Browser:</label>
-                <select
-                  id="browser"
-                  value={browser}
-                  onChange={(e) => setBrowser(e.target.value)}
-                  disabled={running}
-                >
-                  {browsers.map((b) => (
-                    <option key={b} value={b}>
-                      {b}
-                    </option>
-                  ))}
-                </select>
-              </div>
-
-              <div className="form-group">
-                <label htmlFor="headed" style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', justifyContent: 'space-between' }}>
-                  Headed Mode (show browser window)
-                  <input
-                    type="checkbox"
-                    id="headed"
-                    checked={headed}
-                    onChange={(e) => setHeaded(e.target.checked)}
+                <label>Execution Mode:</label>
+                <div className="mode-selector">
+                  <button
+                    className={`mode-btn ${executionMode === 'local' ? 'active' : ''}`}
+                    onClick={() => setExecutionMode('local')}
                     disabled={running}
-                  />
-                </label>
+                  >
+                    📁 Local Repository
+                  </button>
+                  <button
+                    className={`mode-btn ${executionMode === 'snapshot' ? 'active' : ''}`}
+                    onClick={() => setExecutionMode('snapshot')}
+                    disabled={running}
+                  >
+                    📦 Git Snapshot
+                  </button>
+                </div>
               </div>
 
-              <div className="form-group">
-                <label htmlFor="pattern">Spec Pattern (optional):</label>
-                <input
-                  id="pattern"
-                  type="text"
-                  value={pattern}
-                  onChange={(e) => setPattern(e.target.value)}
-                  placeholder="e.g., **/*.spec.ts"
-                  disabled={running}
-                />
-              </div>
+              {/* Local Mode Inputs */}
+              {executionMode === 'local' && (
+                <>
+                  <div className="form-group">
+                    <label htmlFor="repoFolder">Repository Folder:</label>
+                    <input
+                      id="repoFolder"
+                      type="text"
+                      value={repoFolder}
+                      onChange={(e) => setRepoFolder(e.target.value)}
+                      placeholder="e.g., E:\\AutomationSuitRunner"
+                      disabled={running}
+                    />
+                  </div>
 
-              <button
-                onClick={handleFetchSpecs}
-                disabled={!repoFolder || loading || running}
-                className="btn btn-primary"
-              >
-                {loading ? 'Fetching...' : 'Fetch Specs'}
-              </button>
+                  <div className="form-group">
+                    <label htmlFor="pattern">Spec Pattern (optional):</label>
+                    <input
+                      id="pattern"
+                      type="text"
+                      value={pattern}
+                      onChange={(e) => setPattern(e.target.value)}
+                      placeholder="e.g., **/*.spec.ts"
+                      disabled={running}
+                    />
+                  </div>
+
+                  <button
+                    onClick={handleFetchSpecs}
+                    disabled={!repoFolder || loading || running}
+                    className="btn btn-primary"
+                  >
+                    {loading ? 'Fetching...' : 'Fetch Specs'}
+                  </button>
+                </>
+              )}
+
+              {/* Snapshot Mode Inputs */}
+              {executionMode === 'snapshot' && (
+                <>
+                  <div className="snapshot-info-banner">
+                    <p>📦 <strong>Git Snapshot Mode</strong></p>
+                    <p>Fetch a read-only snapshot of a Git repository and execute tests without cloning</p>
+                  </div>
+
+                  <div className="form-group">
+                    <label htmlFor="gitRepositoryUrl">Git Repository URL:</label>
+                    <div style={{ display: 'flex', gap: '0.5rem' }}>
+                      <input
+                        id="gitRepositoryUrl"
+                        type="text"
+                        value={gitRepositoryUrl}
+                        onChange={(e) => {
+                          setGitRepositoryUrl(e.target.value);
+                          setGitBranches([]);
+                          setBranchError('');
+                        }}
+                        placeholder="e.g., https://github.com/user/repo.git"
+                        disabled={running}
+                        style={{ flex: 1 }}
+                      />
+                      <button
+                        onClick={handleFetchBranches}
+                        disabled={!gitRepositoryUrl || running || loadingBranches}
+                        className="btn btn-primary"
+                        style={{ padding: '0.75rem 1rem', minWidth: '120px' }}
+                      >
+                        {loadingBranches ? (
+                          <>
+                            <span className="spinner"></span> Loading...
+                          </>
+                        ) : (
+                          '🔄 Get Branches'
+                        )}
+                      </button>
+                    </div>
+                    <small className="input-hint">Supports HTTPS URLs (SSH not supported in snapshot mode)</small>
+                    {branchError && <small style={{ color: '#f56565', marginTop: '0.25rem', display: 'block' }}>❌ {branchError}</small>}
+                  </div>
+
+                  <div className="form-group">
+                    <label htmlFor="gitBranch">Branch:</label>
+                    {gitBranches.length > 0 ? (
+                      <select
+                        id="gitBranch"
+                        value={gitBranch}
+                        onChange={(e) => setGitBranch(e.target.value)}
+                        disabled={running}
+                      >
+                        <option value="">-- Select a branch --</option>
+                        {gitBranches.map((branch) => (
+                          <option key={branch} value={branch}>
+                            {branch}
+                          </option>
+                        ))}
+                      </select>
+                    ) : (
+                      <input
+                        id="gitBranch"
+                        type="text"
+                        value={gitBranch}
+                        onChange={(e) => setGitBranch(e.target.value)}
+                        placeholder="e.g., main, develop (auto-detected if empty)"
+                        disabled={running}
+                      />
+                    )}
+                    <small className="input-hint">
+                      {gitBranches.length > 0 
+                        ? `${gitBranches.length} branches available` 
+                        : 'Click "Get Branches" to fetch available branches'}
+                    </small>
+                  </div>
+
+                  <div className="form-group">
+                    <label htmlFor="gitPattern">Spec Pattern (optional):</label>
+                    <input
+                      id="gitPattern"
+                      type="text"
+                      value={gitPattern}
+                      onChange={(e) => setGitPattern(e.target.value)}
+                      placeholder="e.g., **/*.spec.ts"
+                      disabled={running}
+                    />
+                  </div>
+
+                  {/* Start Snapshot Execution Button */}
+                  <button
+                    onClick={handleRun}
+                    disabled={!gitRepositoryUrl || running || loading}
+                    className="btn btn-success btn-large"
+                  >
+                    {running ? (
+                      <>
+                        <span className="spinner"></span> Executing...
+                      </>
+                    ) : (
+                      '▶️ Start Snapshot Execution'
+                    )}
+                  </button>
+
+                  {/* Snapshot Execution Info */}
+                  {running && (
+                    <div className="snapshot-execution-info">
+                      <p className="step-indicator">
+                        <strong>Snapshot Execution in Progress:</strong>
+                      </p>
+                      <ul className="step-list">
+                        <li className="step pending">📦 Fetching Git snapshot...</li>
+                        <li className="step pending">✓ Validating project structure</li>
+                        <li className="step pending">📥 Installing dependencies</li>
+                        <li className="step pending">🎭 Installing Playwright browsers</li>
+                        <li className="step pending">▶️ Executing tests</li>
+                      </ul>
+                    </div>
+                  )}
+                </>
+              )}
+
+              {/* Common Configuration (for Local Mode) */}
+              {executionMode === 'local' && (
+                <>
+                  <div className="form-group">
+                    <label htmlFor="browser">Browser:</label>
+                    <select
+                      id="browser"
+                      value={browser}
+                      onChange={(e) => setBrowser(e.target.value)}
+                      disabled={running}
+                    >
+                      {browsers.map((b) => (
+                        <option key={b} value={b}>
+                          {b}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+
+                  <div className="form-group">
+                    <label htmlFor="headed" style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', justifyContent: 'space-between' }}>
+                      Headed Mode (show browser window)
+                      <input
+                        type="checkbox"
+                        id="headed"
+                        checked={headed}
+                        onChange={(e) => setHeaded(e.target.checked)}
+                        disabled={running}
+                      />
+                    </label>
+                  </div>
+
+                  {/* Fully Parallel Execution Status */}
+                  <div className="form-group">
+                    <div className="form-group-inline">
+                      <label>Fully Parallel Execution:</label>
+                      {renderFullyParallelStatus()}
+                    </div>
+                  </div>
+
+                  {/* Workers Configuration */}
+                  <div className="form-group">
+                    <div className="form-group-inline">
+                      <label>Workers:</label>
+                      {renderWorkersStatus()}
+                    </div>
+                  </div>
+
+                  {/* Workers Override Controls */}
+                  {tool === 'playwright' && (
+                    <div className="form-group workers-override-section">
+                      <label htmlFor="override-workers" style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+                        <input
+                          id="override-workers"
+                          type="checkbox"
+                          checked={overrideWorkers}
+                          onChange={(e) => {
+                            setOverrideWorkers(e.target.checked);
+                            if (!e.target.checked) {
+                              setWorkersOverride(null);
+                              setWorkersError('');
+                            }
+                          }}
+                          disabled={running}
+                        />
+                        Do you want to override the workers?
+                      </label>
+
+                      {overrideWorkers && (
+                        <div className="workers-input-group">
+                          <input
+                            type="number"
+                            min="1"
+                            value={workersOverride ?? ''}
+                            onChange={(e) => handleWorkersOverrideChange(e.target.value)}
+                            placeholder="Enter number of workers (minimum 1)"
+                            disabled={running}
+                            className={`workers-input ${workersError ? 'error' : ''}`}
+                          />
+                          <span className="workers-helper-text">
+                            Setting workers to 1 disables parallel execution
+                          </span>
+                          {workersError && <span className="workers-error">{workersError}</span>}
+                        </div>
+                      )}
+                    </div>
+                  )}
+                </>
+              )}
             </section>
 
             {/* Error Display */}
             {error && (
               <div className="error-banner">
-                <span> {error}</span>
+                <span>❌ {error}</span>
               </div>
             )}
 
-            {/* Specs Selection */}
-            {specs.length > 0 && (
+            {/* Specs Selection (Local Mode Only) */}
+            {executionMode === 'local' && specs.length > 0 && (
               <section className="specs-section">
                 <h2>Select Spec File ({specs.length} found)</h2>
                 <div className="form-group">
@@ -561,6 +1000,7 @@ function App() {
                     className="spec-select"
                   >
                     <option value="">-- Select a spec file --</option>
+                    <option value="ALL">All specs (run full suite)</option>
                     {specs.map((spec) => (
                       <option key={spec.absolutePath} value={spec.relativePath}>
                         {spec.filename}
@@ -593,7 +1033,7 @@ function App() {
                   disabled={!selectedSpec || running}
                   className="btn btn-success"
                 >
-                  {running ? 'Running...' : ' Run Test'}
+                  {running ? 'Running...' : '▶️ Run Test'}
                 </button>
               </section>
             )}
@@ -601,10 +1041,12 @@ function App() {
             {/* Logs Console */}
             {(running || logs.length > 0) && (
               <section className="logs-section">
-                <h2>Test Output</h2>
+                <h2>📋 Execution Output</h2>
                 {runId && (
                   <div className="run-info">
-                    Run ID: <code>{runId}</code>
+                    <div>
+                      Run ID: <code>{runId}</code>
+                    </div>
                     {exitCode !== null && (
                       <span className={exitCode === 0 ? 'success' : 'failure'}>
                         Exit Code: {exitCode}
@@ -616,14 +1058,14 @@ function App() {
                         className="btn btn-danger"
                         style={{ marginLeft: '1rem' }}
                       >
-                        Stop Test
+                        ⏹️ Stop Execution
                       </button>
                     )}
                   </div>
                 )}
                 <div className="console">
                   {logs.length === 0 ? (
-                    <p className="console-placeholder">Waiting for logs...</p>
+                    <p className="console-placeholder">Waiting for output...</p>
                   ) : (
                     <>
                       {logs.map((log, idx) => (
@@ -675,6 +1117,19 @@ function App() {
                   <h3>Run Details</h3>
                   <div className="details-content">
                     <p><strong>Run ID:</strong> <code>{selectedRunDetails.runId}</code></p>
+                    <p><strong>Execution Mode:</strong> 
+                      <span style={{ marginLeft: '0.5rem', display: 'inline-flex', alignItems: 'center', gap: '0.5rem' }}>
+                        {(selectedRunDetails as any).executionMode === 'snapshot' ? (
+                          <>
+                            <span>📦</span> Git Snapshot
+                          </>
+                        ) : (
+                          <>
+                            <span>📁</span> Local Repository
+                          </>
+                        )}
+                      </span>
+                    </p>
                     <p><strong>Spec:</strong> {selectedRunDetails.specPath}</p>
                     <p><strong>Tool:</strong> {selectedRunDetails.automationTool}</p>
                     <p><strong>Status:</strong> <span className={`status-badge ${selectedRunDetails.status}`}>{selectedRunDetails.status}</span></p>
