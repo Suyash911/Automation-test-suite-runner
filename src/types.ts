@@ -44,7 +44,7 @@ export interface RunsResponse {
 }
 
 export interface RunEvent {
-  type: 'start' | 'log' | 'complete' | 'error' | 'connected';
+  type: 'start' | 'log' | 'complete' | 'error' | 'connected' | 'cancelled';
   runId?: string;
   level?: 'stdout' | 'stderr';
   message?: string;
@@ -55,3 +55,24 @@ export interface RunEvent {
 }
 
 export type AutomationTool = 'playwright' | 'jest' | 'mocha';
+
+export interface RunRequest {
+  specPath: string;
+  automationTool: AutomationTool;
+  repoFolder: string;
+  workingDirectory?: string;
+  tags?: string[];
+  browser?: string;
+  headed?: boolean;
+}
+
+export interface Report {
+  name: string;
+  path: string;
+  createdAt: string;
+  modifiedAt: string;
+}
+
+export interface ReportsResponse {
+  reports: Report[];
+}
