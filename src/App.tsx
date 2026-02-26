@@ -230,11 +230,22 @@ function App() {
     setSelectedTags(new Set());
 
     try {
+      // Trim the repoFolder path to remove any leading/trailing whitespace
+      const trimmedRepoFolder = repoFolder.trim();
+      
+      if (!trimmedRepoFolder) {
+        setError('Please enter a repository folder path');
+        setLoading(false);
+        return;
+      }
+
       const url = new URL(`${API_BASE_URL}/specs`);
-      url.searchParams.append('repoFolder', repoFolder);
+      url.searchParams.append('repoFolder', trimmedRepoFolder);
       if (pattern) {
         url.searchParams.append('pattern', pattern);
       }
+
+      console.log('[handleFetchSpecs] Fetching from:', url.toString());
 
       const response = await fetch(url.toString());
       if (!response.ok) {
@@ -245,7 +256,7 @@ function App() {
       const data: SpecsResponse = await response.json();
       setSpecs(data.specs);
       if (data.specs.length === 0) {
-        setError('No spec files found');
+        setError('No spec files found matching pattern: ' + (pattern || '**/*.spec.ts'));
       }
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Error fetching specs');
@@ -653,6 +664,8 @@ function App() {
 
   // Fetch available branches from Git repository
   const handleFetchBranches = async () => {
+    console.log('[handleFetchBranches] button clicked');
+    console.log('[handleFetchBranches] current repo URL:', gitRepositoryUrl);
     if (!gitRepositoryUrl) {
       setBranchError('Please enter a Git repository URL');
       return;
@@ -692,7 +705,10 @@ function App() {
         setGitBranch(data.branches[0]); // Auto-select first branch
       }
     } catch (err) {
-      setBranchError(err instanceof Error ? err.message : 'Failed to fetch branches');
+      console.error('[handleFetchBranches] error details:', err);
+      const msg =
+        err instanceof Error && err.message ? err.message : 'Failed to fetch branches';
+      setBranchError(msg);
     } finally {
       setLoadingBranches(false);
     }
