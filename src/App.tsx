@@ -1,5 +1,4 @@
 ﻿import { useState, useEffect, useRef } from 'react';
-import './App.css';
 import type { AutomationTool, SpecFile, SpecsResponse, RunResponse, RunEvent, Tag, TagsResponse, RunSummary, RunsResponse, Report, ReportsResponse } from './types';
 
 const API_BASE_URL = 'http://localhost:3000/api';
@@ -21,6 +20,16 @@ interface PlaywrightConfigStatus {
 }
 
 function App() {
+  const [isRunHistoryPinned, setIsRunHistoryPinned] = useState(true);
+  const [isExecOutputPinned, setIsExecOutputPinned] = useState(true);
+  const [isReportPinned, setIsReportPinned] = useState(true);
+
+  const activeCount =
+    (isRunHistoryPinned ? 1 : 0) +
+    (isExecOutputPinned ? 1 : 0) +
+    (isReportPinned ? 1 : 0);
+  const isDoubleActive = activeCount === 2;
+
   // Form inputs
   const [tool, setTool] = useState<AutomationTool>('playwright');
   const [browser, setBrowser] = useState<string>('chromium');
@@ -232,7 +241,7 @@ function App() {
     try {
       // Trim the repoFolder path to remove any leading/trailing whitespace
       const trimmedRepoFolder = repoFolder.trim();
-      
+
       if (!trimmedRepoFolder) {
         setError('Please enter a repository folder path');
         setLoading(false);
@@ -399,7 +408,7 @@ function App() {
         if (runEvent.type === 'log' && runEvent.message) {
           // Display log message from STDOUT/STDERR
           setLogs(prev => [...prev, runEvent.message as string]);
-        } 
+        }
         // Handle snapshot executor step events
         else if (runEvent.type === 'step') {
           const stepMessage = runEvent.message || `Step: ${(runEvent as any).step}`;
@@ -415,7 +424,7 @@ function App() {
           clearTimeout(timeout);
           setExitCode(runEvent.exitCode ?? 1);
           setRunning(false);
-          
+
           if (runEvent.exitCode === 0) {
             setLogs((prev) => [
               ...prev,
@@ -510,33 +519,33 @@ function App() {
     // Find index of 'playwright-report' or similar base folder
     const reportIndex = parts.findIndex(p => p.includes('report'));
     if (reportIndex === -1) return { base: 'Reports', path: parts };
-    
+
     // Base folder (playwright-report-html, playwright-report-json, etc.)
     const baseName = parts[reportIndex];
     // Remaining path hierarchy after base folder
     let hierarchy = parts.slice(reportIndex + 1);
-    
+
     // If hierarchy only contains 'index.html', it's a root-level report
     if (hierarchy.length === 1 && hierarchy[0] === 'index.html') {
       hierarchy = [];
     }
-    
+
     return { base: baseName, path: hierarchy };
   };
 
   // Organize reports by base folder and their hierarchy
   const organizedReports = reports.reduce((acc, report) => {
     const { base, path: hierarchy } = getReportHierarchy(report.path);
-    
+
     if (!acc[base]) {
       acc[base] = [];
     }
-    
+
     acc[base].push({
       report,
       hierarchy: hierarchy,
     });
-    
+
     return acc;
   }, {} as Record<string, Array<{ report: Report; hierarchy: string[] }>>);
 
@@ -549,7 +558,7 @@ function App() {
 
     Object.entries(organizedReports).forEach(([baseName, reportsByFolder]) => {
       console.log(`[DEBUG] Base folder: ${baseName}, Reports:`, reportsByFolder);
-      
+
       reportsByFolder.forEach((item) => {
         console.log(`[DEBUG] Report: ${item.report.name}, Hierarchy:`, item.hierarchy);
         
@@ -557,7 +566,7 @@ function App() {
         if (item.hierarchy.length === 0) {
           console.log(`[DEBUG] Adding as DIRECT report: ${item.report.name}`);
           result.directReports.push(item);
-        } 
+        }
         // Grouped reports: organize by first subfolder
         else {
           const folderName = item.hierarchy[0] || 'root';
@@ -572,7 +581,7 @@ function App() {
 
     console.log(`[DEBUG] Final direct reports:`, result.directReports);
     console.log(`[DEBUG] Final grouped folders:`, Object.keys(result.groupedByFolder));
-    
+
     return result;
   };
 
@@ -700,7 +709,7 @@ function App() {
 
       const data = await response.json();
       setGitBranches(data.branches || []);
-      
+
       if (data.branches && data.branches.length > 0 && !gitBranch) {
         setGitBranch(data.branches[0]); // Auto-select first branch
       }
@@ -715,550 +724,1087 @@ function App() {
   };
 
   return (
-    <div className="app">
-      <header className="app-header">
-        <h1>🚀 Automation Suite Runner</h1>
-        <p>Run Playwright, Jest, and Mocha specs from your browser</p>
-      </header>
+    <div className="h-screen w-screen overflow-hidden bg-background pt-2 flex flex-col">
+      <main className="max-w-[1500px] w-full mx-auto px-4 pb-2 flex-1 flex flex-col min-h-0">
+        <header className="mb-2 px-2 flex items-center justify-between text-center w-full flex-shrink-0">
+          <div className="flex-1" />
+          <h1 className="text-2xl font-extrabold tracking-tight text-foreground flex-1">
+            Automation Suite Runner
+          </h1>
+          <div className="flex-1 flex justify-end gap-2 pr-2">
+            <button
+              onClick={() => setIsRunHistoryPinned(!isRunHistoryPinned)}
+              className={`text-xs px-2 py-1 rounded flex items-center gap-1 transition-colors ${isRunHistoryPinned
+                ? "bg-primary/20 text-primary hover:bg-primary/30 font-medium"
+                : "bg-secondary text-secondary-foreground hover:bg-secondary/80 opacity-50"
+                }`}
+              title="Toggle Run History"
+            >
+              <span className="text-base">📋</span> Run History
+            </button>
+            <button
+              onClick={() => setIsExecOutputPinned(!isExecOutputPinned)}
+              className={`text-xs px-2 py-1 rounded flex items-center gap-1 transition-colors ${isExecOutputPinned
+                ? "bg-primary/20 text-primary hover:bg-primary/30 font-medium"
+                : "bg-secondary text-secondary-foreground hover:bg-secondary/80 opacity-50"
+                }`}
+              title="Toggle Execution Output"
+            >
+              <span className="text-base">📟</span> Execution Output
+            </button>
+            <button
+              onClick={() => setIsReportPinned(!isReportPinned)}
+              className={`text-xs px-2 py-1 rounded flex items-center gap-1 transition-colors ${isReportPinned
+                ? "bg-primary/20 text-primary hover:bg-primary/30 font-medium"
+                : "bg-secondary text-secondary-foreground hover:bg-secondary/80 opacity-50"
+                }`}
+              title="Toggle Playwright Report"
+            >
+              <span className="text-base">📊</span> Playwright Report
+            </button>
+          </div>
+        </header>
 
-      <main className="app-main">
-        <div className="main-content">
-          <div className="left-column">
-            <section className="config-section">
-              <h2>Configuration</h2>
+        <div
+          className={`flex flex-col lg:flex-row gap-3 flex-1 min-h-0 w-full ${activeCount === 0 ? 'justify-center' : 'justify-start'
+            }`}
+        >
+          {/* Always Left: Config & Spec Selection */}
+          <div className={`w-full flex flex-col min-h-0 transition-all duration-300 h-full shrink-0 ${activeCount <= 2 ? 'lg:w-1/2' : 'lg:w-1/3 lg:max-w-[450px] lg:min-w-[350px]'
+            }`}>
 
-              {/* Execution Mode Selector */}
-              <div className="form-group">
-                <label>Execution Mode:</label>
-                <div className="mode-selector">
-                  <button
-                    className={`mode-btn ${executionMode === 'local' ? 'active' : ''}`}
-                    onClick={() => setExecutionMode('local')}
-                    disabled={running}
-                  >
-                    📁 Local Repository
-                  </button>
-                  <button
-                    className={`mode-btn ${executionMode === 'snapshot' ? 'active' : ''}`}
-                    onClick={() => setExecutionMode('snapshot')}
-                    disabled={running}
-                  >
-                    📦 Git Snapshot
-                  </button>
-                </div>
+            {/* Runner Configuration Component Start */}
+            <div className="card-section">
+              <div className="w-full flex items-center justify-between pointer-events-none select-none">
+                <h2 className="section-title mb-0">
+                  <span className="text-xl">⚙️</span>
+                  Configuration & Spec Selection
+                </h2>
               </div>
 
-              {/* Local Mode Inputs */}
-              {executionMode === 'local' && (
-                <>
-                  <div className="form-group">
-                    <label htmlFor="repoFolder">Repository Folder:</label>
-                    <input
-                      id="repoFolder"
-                      type="text"
-                      value={repoFolder}
-                      onChange={(e) => setRepoFolder(e.target.value)}
-                      placeholder="e.g., E:\\AutomationSuitRunner"
-                      disabled={running}
-                    />
-                  </div>
-
-                  <div className="form-group">
-                    <label htmlFor="pattern">Spec Pattern (optional):</label>
-                    <input
-                      id="pattern"
-                      type="text"
-                      value={pattern}
-                      onChange={(e) => setPattern(e.target.value)}
-                      placeholder="e.g., **/*.spec.ts"
-                      disabled={running}
-                    />
-                  </div>
-
-                  <button
-                    onClick={handleFetchSpecs}
-                    disabled={!repoFolder || loading || running}
-                    className="btn btn-primary"
-                  >
-                    {loading ? 'Fetching...' : 'Fetch Specs'}
-                  </button>
-                </>
-              )}
-
-              {/* Snapshot Mode Inputs */}
-              {executionMode === 'snapshot' && (
-                <>
-                  <div className="snapshot-info-banner">
-                    <p>📦 <strong>Git Snapshot Mode</strong></p>
-                    <p>Fetch a read-only snapshot of a Git repository and execute tests without cloning</p>
-                  </div>
-
-                  <div className="form-group">
-                    <label htmlFor="gitRepositoryUrl">Git Repository URL:</label>
-                    <div style={{ display: 'flex', gap: '0.5rem' }}>
-                      <input
-                        id="gitRepositoryUrl"
-                        type="text"
-                        value={gitRepositoryUrl}
-                        onChange={(e) => {
-                          setGitRepositoryUrl(e.target.value);
-                          setGitBranches([]);
-                          setBranchError('');
-                        }}
-                        placeholder="e.g., https://github.com/user/repo.git"
-                        disabled={running}
-                        style={{ flex: 1 }}
-                      />
-                      <button
-                        onClick={handleFetchBranches}
-                        disabled={!gitRepositoryUrl || running || loadingBranches}
-                        className="btn btn-primary"
-                        style={{ padding: '0.75rem 1rem', minWidth: '120px' }}
-                      >
-                        {loadingBranches ? (
-                          <>
-                            <span className="spinner"></span> Loading...
-                          </>
-                        ) : (
-                          '🔄 Get Branches'
-                        )}
-                      </button>
-                    </div>
-                    <small className="input-hint">Supports HTTPS URLs (SSH not supported in snapshot mode)</small>
-                    {branchError && <small style={{ color: '#f56565', marginTop: '0.25rem', display: 'block' }}>❌ {branchError}</small>}
-                  </div>
-
-                  <div className="form-group">
-                    <label htmlFor="gitBranch">Branch:</label>
-                    {gitBranches.length > 0 ? (
-                      <select
-                        id="gitBranch"
-                        value={gitBranch}
-                        onChange={(e) => setGitBranch(e.target.value)}
-                        disabled={running}
-                      >
-                        <option value="">-- Select a branch --</option>
-                        {gitBranches.map((branch) => (
-                          <option key={branch} value={branch}>
-                            {branch}
-                          </option>
-                        ))}
-                      </select>
-                    ) : (
-                      <input
-                        id="gitBranch"
-                        type="text"
-                        value={gitBranch}
-                        onChange={(e) => setGitBranch(e.target.value)}
-                        placeholder="e.g., main, develop (auto-detected if empty)"
-                        disabled={running}
-                      />
+              <div className="mt-2 flex-1 flex flex-col min-h-0">
+                <div className="flex flex-col h-full min-h-0">
+                  <div className="flex-1 overflow-y-auto pl-1 pt-1 pr-1 pb-2 flex flex-col min-h-0">
+                    {/* ConfigurationPanel Content */}
+                    {error && (
+                      <div className="mb-2 p-2 bg-destructive/10 text-destructive text-sm rounded border border-destructive/20">
+                        {error}
+                      </div>
                     )}
-                    <small className="input-hint">
-                      {gitBranches.length > 0 
-                        ? `${gitBranches.length} branches available` 
-                        : 'Click "Get Branches" to fetch available branches'}
-                    </small>
-                  </div>
+                    <div className="space-y-2 shrink-0">
 
-                  <div className="form-group">
-                    <label htmlFor="gitPattern">Spec Pattern (optional):</label>
-                    <input
-                      id="gitPattern"
-                      type="text"
-                      value={gitPattern}
-                      onChange={(e) => setGitPattern(e.target.value)}
-                      placeholder="e.g., **/*.spec.ts"
-                      disabled={running}
-                    />
-                  </div>
-
-                  {/* Start Snapshot Execution Button */}
-                  <button
-                    onClick={handleRun}
-                    disabled={!gitRepositoryUrl || running || loading}
-                    className="btn btn-success btn-large"
-                  >
-                    {running ? (
-                      <>
-                        <span className="spinner"></span> Executing...
-                      </>
-                    ) : (
-                      '▶️ Start Snapshot Execution'
-                    )}
-                  </button>
-
-                  {/* Snapshot Execution Info */}
-                  {running && (
-                    <div className="snapshot-execution-info">
-                      <p className="step-indicator">
-                        <strong>Snapshot Execution in Progress:</strong>
-                      </p>
-                      <ul className="step-list">
-                        <li className="step pending">📦 Fetching Git snapshot...</li>
-                        <li className="step pending">✓ Validating project structure</li>
-                        <li className="step pending">📥 Installing dependencies</li>
-                        <li className="step pending">🎭 Installing Playwright browsers</li>
-                        <li className="step pending">▶️ Executing tests</li>
-                      </ul>
-                    </div>
-                  )}
-                </>
-              )}
-
-              {/* Common Configuration (for Local Mode) */}
-              {executionMode === 'local' && (
-                <>
-                  <div className="form-group">
-                    <label htmlFor="browser">Browser:</label>
-                    <select
-                      id="browser"
-                      value={browser}
-                      onChange={(e) => setBrowser(e.target.value)}
-                      disabled={running}
-                    >
-                      {browsers.map((b) => (
-                        <option key={b} value={b}>
-                          {b}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-
-                  <div className="form-group">
-                    <label htmlFor="headed" style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', justifyContent: 'space-between' }}>
-                      Headed Mode (show browser window)
-                      <input
-                        type="checkbox"
-                        id="headed"
-                        checked={headed}
-                        onChange={(e) => setHeaded(e.target.checked)}
-                        disabled={running}
-                      />
-                    </label>
-                  </div>
-
-                  {/* Fully Parallel Execution Status */}
-                  <div className="form-group">
-                    <div className="form-group-inline">
-                      <label>Fully Parallel Execution:</label>
-                      {renderFullyParallelStatus()}
-                    </div>
-                  </div>
-
-                  {/* Workers Configuration */}
-                  <div className="form-group">
-                    <div className="form-group-inline">
-                      <label>Workers:</label>
-                      {renderWorkersStatus()}
-                    </div>
-                  </div>
-
-                  {/* Workers Override Controls */}
-                  {tool === 'playwright' && (
-                    <div className="form-group workers-override-section">
-                      <label htmlFor="override-workers" style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                        <input
-                          id="override-workers"
-                          type="checkbox"
-                          checked={overrideWorkers}
-                          onChange={(e) => {
-                            setOverrideWorkers(e.target.checked);
-                            if (!e.target.checked) {
-                              setWorkersOverride(null);
-                              setWorkersError('');
-                            }
-                          }}
-                          disabled={running}
-                        />
-                        Do you want to override the workers?
-                      </label>
-
-                      {overrideWorkers && (
-                        <div className="workers-input-group">
-                          <input
-                            type="number"
-                            min="1"
-                            value={workersOverride ?? ''}
-                            onChange={(e) => handleWorkersOverrideChange(e.target.value)}
-                            placeholder="Enter number of workers (minimum 1)"
+                      <div>
+                        <label className="text-sm font-medium text-foreground mb-1 block">
+                          Execution Mode:
+                        </label>
+                        <div className="flex gap-0 rounded-lg overflow-hidden border w-full">
+                          <button
+                            onClick={() => setExecutionMode("local")}
+                            className={`toggle-btn flex-1 flex items-center justify-center gap-2 py-1.5 rounded-none ${executionMode === "local" ? "toggle-btn-active" : "toggle-btn-inactive"}`}
                             disabled={running}
-                            className={`workers-input ${workersError ? 'error' : ''}`}
-                          />
-                          <span className="workers-helper-text">
-                            Setting workers to 1 disables parallel execution
-                          </span>
-                          {workersError && <span className="workers-error">{workersError}</span>}
+                          >
+                            📁 Local Repository
+                          </button>
+                          <button
+                            onClick={() => setExecutionMode("snapshot")}
+                            className={`toggle-btn flex-1 flex items-center justify-center gap-2 py-1.5 rounded-none ${executionMode === "snapshot" ? "toggle-btn-active" : "toggle-btn-inactive"}`}
+                            disabled={running}
+                          >
+                            🍪 Git Snapshot
+                          </button>
+                        </div>
+                      </div>
+
+
+                      {/* Local Mode Inputs */}
+                      {executionMode === "local" && (
+                        <div className="space-y-2">
+                          <div>
+                            <label htmlFor="repoFolder" className="text-sm font-medium text-foreground mb-1 block">
+                              Repository Folder:
+                            </label>
+                            <input
+                              id="repoFolder"
+                              type="text"
+                              value={repoFolder}
+                              onChange={(e) => setRepoFolder(e.target.value)}
+                              placeholder="e.g., E:\\AutomationSuitRunner"
+                              disabled={running}
+                              className="flex h-8 w-full rounded-md border border-input bg-transparent px-3 py-1 text-sm ring-offset-background file:border-0 file:bg-transparent file:text-sm file:font-medium placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 font-mono text-xs"
+                            />
+                          </div>
+
+                          <div>
+                            <label htmlFor="pattern" className="text-sm font-medium text-foreground mb-1 block">
+                              Spec Pattern (optional):
+                            </label>
+                            <input
+                              id="pattern"
+                              type="text"
+                              value={pattern}
+                              onChange={(e) => setPattern(e.target.value)}
+                              placeholder="e.g., **/*.spec.ts"
+                              disabled={running}
+                              className="flex h-8 w-full rounded-md border border-input bg-transparent px-3 py-1 text-sm ring-offset-background file:border-0 file:bg-transparent file:text-sm file:font-medium placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 font-mono text-xs"
+                            />
+                          </div>
+
+                          <button
+                            onClick={handleFetchSpecs}
+                            disabled={!repoFolder || loading || running}
+                            className="inline-flex items-center justify-center whitespace-nowrap rounded-md text-sm ring-offset-background transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 w-full gradient-button text-primary-foreground font-bold tracking-wider py-2"
+                          >
+                            {loading ? 'Fetching...' : '🔍 Fetch Specs'}
+                          </button>
+                        </div>
+                      )}
+
+                      {/* Snapshot Mode Inputs */}
+                      {executionMode === 'snapshot' && (
+                        <div className="space-y-4">
+                          {/* Info banner */}
+                          <div className="bg-primary/5 rounded-lg p-2.5 border border-primary/20 flex gap-2 items-start">
+                            <span className="text-base shrink-0 mt-0.5">🍪</span>
+                            <div>
+                              <p className="text-xs font-semibold text-primary">Git Snapshot Mode</p>
+                              <p className="text-[10px] text-muted-foreground mt-0.5">Fetch a read-only snapshot of a Git repository and execute tests without cloning </p>
+                            </div>
+                          </div>
+
+                          {/* Git Repo URL */}
+                          <div>
+                            <label htmlFor="gitRepositoryUrl" className="text-sm font-semibold text-foreground mb-2 flex items-center gap-1.5">
+                              🔗 Git Repository URL
+                            </label>
+                            <div className="flex gap-2">
+                              <input
+                                id="gitRepositoryUrl"
+                                type="text"
+                                value={gitRepositoryUrl}
+                                onChange={(e) => {
+                                  setGitRepositoryUrl(e.target.value);
+                                  setGitBranches([]);
+                                  setBranchError('');
+                                }}
+                                placeholder="e.g., https://github.com/user/"
+                                disabled={running}
+                                className="flex h-9 w-full rounded-md border border-input bg-muted/30 px-3 py-1 text-sm ring-offset-background placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 font-mono text-xs flex-1"
+                              />
+                              <button
+                                onClick={handleFetchBranches}
+                                disabled={!gitRepositoryUrl || running || loadingBranches}
+                                className="inline-flex items-center justify-center whitespace-nowrap rounded-md text-xs ring-offset-background transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 gradient-button text-primary-foreground font-semibold px-4 h-9 gap-1.5 shrink-0"
+                              >
+                                {loadingBranches ? 'Loading...' : '🔄 Get Branches'}
+                              </button>
+                            </div>
+                            <p className="text-[10px] text-muted-foreground italic mt-0.5">
+                              Supports HTTPS URLs (SSH not supported in snapshot mode)
+                            </p>
+                            {branchError && (
+                              <p className="text-[10px] text-destructive mt-1 flex items-center gap-1">❌ {branchError}</p>
+                            )}
+                          </div>
+
+                          {/* Branch */}
+                          <div>
+                            <label htmlFor="gitBranch" className="text-sm font-medium text-foreground mb-1 block">
+                              Branch:
+                            </label>
+                            {gitBranches.length > 0 ? (
+                              <select
+                                id="gitBranch"
+                                value={gitBranch}
+                                onChange={(e) => setGitBranch(e.target.value)}
+                                disabled={running}
+                                className="flex h-8 w-full rounded-md border border-input bg-background px-3 py-1 text-sm ring-offset-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
+                              >
+                                <option value="">-- Select a branch --</option>
+                                {gitBranches.map((branch) => (
+                                  <option key={branch} value={branch}>{branch}</option>
+                                ))}
+                              </select>
+                            ) : (
+                              <input
+                                id="gitBranch"
+                                type="text"
+                                value={gitBranch}
+                                onChange={(e) => setGitBranch(e.target.value)}
+                                placeholder="e.g., main, develop (auto-detected if empty)"
+                                disabled={running}
+                                className="flex h-8 w-full rounded-md border border-input bg-transparent px-3 py-1 text-sm ring-offset-background placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 font-mono text-xs"
+                              />
+                            )}
+                            <p className="text-[10px] text-muted-foreground mt-0.5">
+                              {gitBranches.length > 0
+                                ? `${gitBranches.length} branches available`
+                                : 'Click "Get Branches" to fetch available branches'}
+                            </p>
+                          </div>
+
+                          {/* Spec Pattern */}
+                          <div>
+                            <label htmlFor="gitPattern" className="text-sm font-medium text-foreground mb-1 block">
+                              Spec Pattern (optional):
+                            </label>
+                            <input
+                              id="gitPattern"
+                              type="text"
+                              value={gitPattern}
+                              onChange={(e) => setGitPattern(e.target.value)}
+                              placeholder="e.g., **/*.spec.ts"
+                              disabled={running}
+                              className="flex h-8 w-full rounded-md border border-input bg-transparent px-3 py-1 text-sm ring-offset-background placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 font-mono text-xs"
+                            />
+                          </div>
+
+                          {/* Run button */}
+                          <button
+                            onClick={handleRun}
+                            disabled={!gitRepositoryUrl || running || loading}
+                            className="inline-flex items-center justify-center whitespace-nowrap rounded-md text-sm ring-offset-background transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 w-full gradient-button text-primary-foreground font-bold tracking-wider py-2"
+                          >
+                            {running ? (
+                              <><span className="inline-block w-3 h-3 border-2 border-current border-t-transparent rounded-full animate-spin mr-1.5" /> Executing...</>
+                            ) : (
+                              '▶️ Start Snapshot Execution'
+                            )}
+                          </button>
+
+                          {/* In-progress steps */}
+                          {running && (
+                            <div className="snapshot-execution-info">
+                              <p className="step-indicator">
+                                <strong>Snapshot Execution in Progress:</strong>
+                              </p>
+                              <ul className="step-list">
+                                <li className="step pending">📦 Fetching Git snapshot...</li>
+                                <li className="step pending">✓ Validating project structure</li>
+                                <li className="step pending">📥 Installing dependencies</li>
+                                <li className="step pending">🎭 Installing Playwright browsers</li>
+                                <li className="step pending">▶️ Executing tests</li>
+                              </ul>
+                            </div>
+                          )}
                         </div>
                       )}
                     </div>
-                  )}
-                </>
-              )}
-            </section>
 
-            {/* Error Display */}
-            {error && (
-              <div className="error-banner">
-                <span>❌ {error}</span>
-              </div>
-            )}
 
-            {/* Specs Selection (Local Mode Only) */}
-            {executionMode === 'local' && specs.length > 0 && (
-              <section className="specs-section">
-                <h2>Select Spec File ({specs.length} found)</h2>
-                <div className="form-group">
-                  <select
-                    value={selectedSpec}
-                    onChange={(e) => handleSelectSpec(e.target.value)}
-                    disabled={running}
-                    className="spec-select"
-                  >
-                    <option value="">-- Select a spec file --</option>
-                    <option value="ALL">All specs (run full suite)</option>
-                    {specs.map((spec) => (
-                      <option key={spec.absolutePath} value={spec.relativePath}>
-                        {spec.filename}
-                      </option>
-                    ))}
-                  </select>
-                </div>
+                    <div className="border-t border-border mt-2 pt-2 shrink-0 space-y-2">
 
-                {/* Tags Filter */}
-                {tags.length > 0 && (
-                  <div className="tags-section">
-                    <label>Filter by Tags:</label>
-                    <div className="tags-grid">
-                      {tags.map((tag) => (
-                        <button
-                          key={tag.name}
-                          className={`tag-button ${selectedTags.has(tag.name) ? 'selected' : ''}`}
-                          onClick={() => toggleTag(tag.name)}
-                          disabled={running}
-                        >
-                          @{tag.name} ({tag.count})
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-                )}
 
-                <button
-                  onClick={handleRun}
-                  disabled={!selectedSpec || running}
-                  className="btn btn-success"
-                >
-                  {running ? 'Running...' : '▶️ Run Test'}
-                </button>
-              </section>
-            )}
-
-            {/* Logs Console */}
-            {(running || logs.length > 0) && (
-              <section className="logs-section">
-                <h2>📋 Execution Output</h2>
-                {runId && (
-                  <div className="run-info">
-                    <div>
-                      Run ID: <code>{runId}</code>
-                    </div>
-                    {exitCode !== null && (
-                      <span className={exitCode === 0 ? 'success' : 'failure'}>
-                        Exit Code: {exitCode}
-                      </span>
-                    )}
-                    {running && (
-                      <button
-                        onClick={handleStop}
-                        className="btn btn-danger"
-                        style={{ marginLeft: '1rem' }}
-                      >
-                        ⏹️ Stop Execution
-                      </button>
-                    )}
-                  </div>
-                )}
-                <div className="console">
-                  {logs.length === 0 ? (
-                    <p className="console-placeholder">Waiting for output...</p>
-                  ) : (
-                    <>
-                      {logs.map((log, idx) => (
-                        <div key={idx} className="log-line">
-                          {log}
-                        </div>
-                      ))}
-                      <div ref={consoleEndRef} />
-                    </>
-                  )}
-                </div>
-              </section>
-            )}
-          </div>
-
-          {/* Middle column - Run history */}
-          <div className="middle-column">
-            <section className="runs-history">
-              <h2>📋 Run History</h2>
-              {loadingRuns && <p className="loading">Loading runs...</p>}
-              {runs.length === 0 && !loadingRuns && <p className="empty-message">No runs yet</p>}
-              <div className="runs-list">
-                {runs.map((run) => (
-                  <div
-                    key={run.runId}
-                    className={`run-item ${selectedRunDetails?.runId === run.runId ? 'selected' : ''}`}
-                    onClick={() => handleSelectRun(run)}
-                  >
-                    <div className="run-item-header">
-                      <span className="run-status" data-status={run.status}>
-                        {run.status === 'completed' && '✅'}
-                        {run.status === 'failed' && '❌'}
-                        {run.status === 'running' && '▶️'}
-                        {run.status === 'pending' && '⏳'}
-                        {run.status === 'cancelled' && '⏹️'}
-                      </span>
-                      <span className="run-spec">{run.specPath.split('/').pop()}</span>
-                    </div>
-                    <div className="run-item-details">
-                      <small>{run.automationTool}</small>
-                      <small>{new Date(run.startTime).toLocaleTimeString()}</small>
-                    </div>
-                  </div>
-                ))}
-              </div>
-
-              {selectedRunDetails && (
-                <div className="run-details">
-                  <h3>Run Details</h3>
-                  <div className="details-content">
-                    <p><strong>Run ID:</strong> <code>{selectedRunDetails.runId}</code></p>
-                    <p><strong>Execution Mode:</strong> 
-                      <span style={{ marginLeft: '0.5rem', display: 'inline-flex', alignItems: 'center', gap: '0.5rem' }}>
-                        {(selectedRunDetails as any).executionMode === 'snapshot' ? (
-                          <>
-                            <span>📦</span> Git Snapshot
-                          </>
-                        ) : (
-                          <>
-                            <span>📁</span> Local Repository
-                          </>
-                        )}
-                      </span>
-                    </p>
-                    <p><strong>Spec:</strong> {selectedRunDetails.specPath}</p>
-                    <p><strong>Tool:</strong> {selectedRunDetails.automationTool}</p>
-                    <p><strong>Status:</strong> <span className={`status-badge ${selectedRunDetails.status}`}>{selectedRunDetails.status}</span></p>
-                    <p><strong>Started:</strong> {new Date(selectedRunDetails.startTime).toLocaleString()}</p>
-                    {selectedRunDetails.endTime && <p><strong>Ended:</strong> {new Date(selectedRunDetails.endTime).toLocaleString()}</p>}
-                    {selectedRunDetails.exitCode !== undefined && <p><strong>Exit Code:</strong> {selectedRunDetails.exitCode}</p>}
-                    {selectedRunDetails.tags && selectedRunDetails.tags.length > 0 && (
-                      <p><strong>Tags:</strong> {selectedRunDetails.tags.join(', ')}</p>
-                    )}
-                  </div>
-                </div>
-              )}
-            </section>
-          </div>
-
-          {/* Right column - Reports */}
-          <div className="right-column">
-            {reports.length > 0 && (
-              <section className="reports-section">
-                <h2>📊 {Object.keys(organizedReports)[0]}</h2>
-                <div className="reports-list">
-                  {/* Direct reports (root level) */}
-                  {directReports.length > 0 && (
-                    <>
-                      {directReports.map(({ report }) => (
-                        <div key={report.name} className="report-item-direct">
-                          <div className="report-info">
-                            <span className="report-name">{report.name}</span>
-                            <small>{new Date(report.modifiedAt).toLocaleString()}</small>
-                          </div>
-                          <button
-                            onClick={() => setSelectedReport(report)}
-                            className="btn btn-primary"
-                            style={{ padding: '0.4rem 0.8rem', fontSize: '0.75rem' }}
+                      {/* SpecSelector Content */}
+                      {executionMode === 'local' && specs.length > 0 && (
+                        <div className="space-y-2 pb-2 border-b border-border">
+                          <label className="text-sm font-medium text-foreground mb-1 block">
+                            Select Spec File ({specs.length} found)
+                          </label>
+                          <select
+                            value={selectedSpec}
+                            onChange={(e) => handleSelectSpec(e.target.value)}
+                            disabled={running}
+                            className="flex h-8 w-full mb-2 rounded-md border border-input bg-background px-3 py-1 text-sm ring-offset-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
                           >
-                            View
-                          </button>
-                        </div>
-                      ))}
-                    </>
-                  )}
+                            <option value="">-- Select a spec file --</option>
+                            <option value="ALL">All specs (run full suite)</option>
+                            {specs.map((spec) => (
+                              <option key={spec.absolutePath} value={spec.relativePath}>
+                                {spec.filename}
+                              </option>
+                            ))}
+                          </select>
 
-                  {/* Grouped reports (in subfolders) */}
-                  {Object.entries(groupedByFolder).map(([folderName, items]) => (
-                    <div key={folderName} className="report-folder-group">
-                      <div className="report-folder-header">
-                        <button
-                          className="folder-toggle"
-                          onClick={() => toggleFolderExpansion(folderName)}
-                          title={expandedFolders.has(folderName) ? 'Collapse' : 'Expand'}
-                        >
-                          {expandedFolders.has(folderName) ? '▼' : '▶'}
-                        </button>
-                        <span className="folder-icon">📁</span>
-                        <span className="folder-name">{folderName}</span>
-                        <span className="folder-count">({items.length})</span>
-                      </div>
-
-                      {expandedFolders.has(folderName) && (
-                        <div className="folder-contents">
-                          {items.map(({ report }) => (
-                            <div key={`${folderName}-${report.path}`} className="report-item">
-                              <div className="report-info">
-                                <span className="report-name">{report.name}</span>
-                                <small>{new Date(report.modifiedAt).toLocaleString()}</small>
+                          {tags.length > 0 && (
+                            <div className="mb-2">
+                              <label className="text-sm text-muted-foreground mb-1 block">
+                                Filter by Tags:
+                              </label>
+                              <div className="flex flex-wrap gap-1.5">
+                                {tags.map((tag) => (
+                                  <button
+                                    key={tag.name}
+                                    className={`px-2.5 py-1 rounded-full text-xs font-medium border transition-colors ${selectedTags.has(tag.name) ? "bg-primary text-primary-foreground border-primary" : "bg-card text-foreground border-border hover:border-primary/40"}`}
+                                    onClick={() => toggleTag(tag.name)}
+                                    disabled={running}
+                                  >
+                                    @{tag.name} ({tag.count})
+                                  </button>
+                                ))}
                               </div>
+                            </div>
+                          )}
+
+
+                        </div>
+                      )}
+
+                      {executionMode === 'local' && (
+                        <div className="space-y-2 pb-2 mb-2">
+                          <div>
+                            <label htmlFor="browser" className="text-sm font-medium text-foreground mb-1 block">
+                              Browser:
+                            </label>
+                            <select
+                              id="browser"
+                              value={browser}
+                              onChange={(e) => setBrowser(e.target.value)}
+                              disabled={running}
+                              className="flex h-8 w-full rounded-md border border-input bg-background px-3 py-1 text-sm ring-offset-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 capitalize"
+                            >
+                              {browsers.map((b) => (
+                                <option key={b} value={b}>
+                                  {b}
+                                </option>
+                              ))}
+                            </select>
+                          </div>
+
+                          <div className="space-y-3 mt-4 pt-4 border-t border-border/50">
+                            {/* Headed Mode Toggle */}
+                            <label className="flex items-center justify-between p-2.5 rounded-lg border border-border bg-card hover:bg-muted/50 transition-colors cursor-pointer group">
+                              <div className="space-y-0.5">
+                                <span className="text-sm font-medium text-foreground block group-hover:text-primary transition-colors">
+                                  Headed Mode (show browser window)
+                                </span>
+                              </div>
+                              <input
+                                type="checkbox"
+                                id="headed"
+                                checked={headed}
+                                onChange={(e) => setHeaded(e.target.checked)}
+                                disabled={running}
+                                className="h-4 w-4 rounded border-border text-primary focus:ring-primary cursor-pointer shrink-0"
+                              />
+                            </label>
+
+                            {/* Parallel Execution Block */}
+                            <div className="p-2.5 rounded-lg border border-border bg-card space-y-3 border-t-2 border-t-primary/20 shadow-sm">
+                              <div className="flex items-center justify-between">
+                                <div className="space-y-0.5">
+                                  <span className="text-sm font-medium text-foreground block">
+                                    Fully Parallel Execution : {renderFullyParallelStatus()}
+                                  </span>
+                                </div>
+                              </div>
+
+                              <div className="flex items-center justify-between pt-2 border-t border-border/50">
+                                <div className="space-y-0.5">
+                                  <span className="text-sm font-medium text-foreground block">
+                                    Workers : {renderWorkersStatus()}
+                                  </span>
+                                </div>
+                              </div>
+
+                              <div>
+                                {tool === 'playwright' && (
+                                  <>
+                                    <label htmlFor="override-workers" className="flex items-center gap-2 cursor-pointer group">
+                                      <span className="text-[10px] font-medium text-muted-foreground group-hover:text-primary transition-colors">
+                                        Do you want to override the workers?
+                                      </span>
+                                      <input
+                                        id="override-workers"
+                                        type="checkbox"
+                                        checked={overrideWorkers}
+                                        onChange={(e) => {
+                                          setOverrideWorkers(e.target.checked);
+                                          if (!e.target.checked) {
+                                            setWorkersOverride(null);
+                                            setWorkersError('');
+                                          }
+                                        }}
+                                        disabled={running}
+                                        className="h-4 w-4 rounded border-border text-primary focus:ring-primary cursor-pointer shrink-0"
+                                      />
+                                    </label>
+
+                                    {/* Dynamic Worker Input */}
+                                    {overrideWorkers && (
+                                      <div className="pt-2 flex gap-3 items-center animate-in slide-in-from-top-1 fade-in duration-200">
+                                        <div className="relative flex-1">
+                                          <input
+                                            type="number"
+                                            min="1"
+                                            value={workersOverride ?? ''}
+                                            onChange={(e) => handleWorkersOverrideChange(e.target.value)}
+                                            placeholder="Enter number of workers (minimum 1)"
+                                            disabled={running}
+                                            className="flex h-8 w-full rounded-md border border-primary/50 bg-background/50 pl-6 pr-3 py-1 text-sm ring-offset-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 font-mono text-primary placeholder:font-sans placeholder:text-muted-foreground transition-all"
+                                          />
+                                        </div>
+                                        <p className="text-[10px] text-muted-foreground leading-tight w-[60%] border-l border-border/50 pl-2">
+                                          <span className="text-destructive font-medium flex items-center gap-1">
+                                            Setting workers to 1 disables parallel execution
+                                          </span>
+                                          {workersError && <span className="workers-error">{workersError}</span>}
+                                        </p>
+                                      </div>
+                                    )}
+                                  </>
+                                )}
+                              </div>
+
+                            </div>
+                          </div>
+                        </div>
+                      )}
+
+                    </div>
+
+                  </div>
+
+                  <div className="mt-auto pt-2 shrink-0 border-t border-border">
+                    <button
+                      onClick={handleRun}
+                      disabled={!selectedSpec || running}
+                      className="inline-flex items-center justify-center whitespace-nowrap rounded-md text-sm ring-offset-background transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 w-full gradient-button text-primary-foreground font-bold tracking-wider py-2">
+                      {running ? 'Running...' : '▶️ Run Test'}
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </div>
+            {/* end of RunnerConfigurationcomponent */}
+
+          </div>
+
+          {/* If all 3 are active (Screenshot Layout) */}
+          {activeCount === 3 && (
+            <div className="flex-1 flex flex-col gap-3 min-h-0 min-w-0 h-full">
+              {/* Top Row: History & Report side-by-side */}
+              <div className="flex flex-row gap-3 h-[45%] min-h-0 w-full shrink-0">
+                <div className="flex-1 flex flex-col min-w-0 min-h-0">
+
+                  {/* Run History Component Start */}
+                  <div className="card-section">
+                    <div className="w-full flex items-center justify-between pointer-events-none select-none">
+                      <h2 className="section-title mb-0">
+                        <span className="text-xl">📋</span>
+                        Run History
+                      </h2>
+                    </div>
+                    {loadingRuns && <p className="loading">Loading runs...</p>}
+                    {runs.length === 0 && !loadingRuns && (
+                      <div className="mt-2 flex-1 flex flex-col items-center justify-center min-h-0 opacity-70 bg-secondary/20 rounded-xl border border-dashed border-border/60">
+                        <div className="text-4xl mb-3 opacity-50">🕓</div>
+                        <p className="text-sm text-muted-foreground font-medium">No Runs Yet</p>
+                        <p className="text-xs text-muted-foreground/70 mt-1">Run a test to see history here</p>
+                      </div>
+                    )}
+                    {runs.length > 0 && (
+                      <div className="mt-2 flex-1 flex flex-col min-h-0">
+                        <div className="flex-1 overflow-y-auto pr-1 pb-2 scrollbar-thin scrollbar-thumb-primary/20 hover:scrollbar-thumb-primary/40 min-h-0">
+                          <div className="space-y-1.5">
+                            {runs.map((run) => (
                               <button
-                                onClick={() => setSelectedReport(report)}
-                                className="btn btn-primary"
-                                style={{ padding: '0.4rem 0.8rem', fontSize: '0.75rem' }}
+                                key={run.runId}
+                                onClick={() => handleSelectRun(run)}
+                                className={`w-full flex items-center justify-between p-2 rounded-lg border text-left transition-all ${selectedRunDetails?.runId === run.runId ? "border-primary/40 bg-secondary shadow-sm" : "border-border hover:bg-muted/50"}`}
                               >
-                                View
+                                <div className="flex items-center gap-2">
+                                  <span className="run-status" data-status={run.status}>
+                                    {run.status === 'completed' && '✅'}
+                                    {run.status === 'failed' && '❌'}
+                                    {run.status === 'running' && '▶️'}
+                                    {run.status === 'pending' && '⏳'}
+                                    {run.status === 'cancelled' && '⏹️'}
+                                  </span>
+                                  <div>
+                                    <span className="text-sm font-medium text-foreground">
+                                      {run.specPath.split('/').pop()}
+                                    </span>
+                                    <p className="text-xs text-muted-foreground">{run.specPath}</p>
+                                  </div>
+                                </div>
+                                <span className="text-xs text-muted-foreground">
+                                  <small>{run.automationTool}</small>
+                                  <small>{new Date(run.startTime).toLocaleTimeString()}</small>
+                                </span>
                               </button>
+                            ))}
+                          </div>
+                        </div>
+                        {selectedRunDetails && (
+                          <div className="border-t border-border pt-2 mt-2 shrink-0">
+                            <h3 className="text-sm font-semibold text-foreground mb-2 flex items-center gap-1.5">
+                              <span className="text-base">📌</span> Run Details
+                            </h3>
+                            <div className="space-y-1.5 text-xs">
+                              {/* Row 1: Run ID full width */}
+                              <div className="flex gap-2 items-center">
+                                <span className="text-muted-foreground shrink-0">Run ID:</span>
+                                <code className="bg-destructive/10 text-destructive px-2 py-0.5 rounded font-mono text-[10px] truncate flex-1">
+                                  {selectedRunDetails.runId}
+                                </code>
+                              </div>
+                              {/* Row 2: Mode + Spec + Tool side by side */}
+                              <div className="flex gap-4 items-center flex-wrap">
+                                <div className="flex gap-1.5 items-center shrink-0">
+                                  <span className="text-muted-foreground">Execution Mode:</span>
+                                  <span>{(selectedRunDetails as any).executionMode === 'snapshot' ? '📦 Git Snapshot' : '📁 Local Repository'}</span>
+                                </div>
+                                <div className="flex gap-1.5 items-center min-w-0">
+                                  <span className="text-muted-foreground shrink-0">Spec:</span>
+                                  <span className="truncate">{selectedRunDetails.specPath}</span>
+                                </div>
+                                <div className="flex gap-1.5 items-center shrink-0">
+                                  <span className="text-muted-foreground">Tool:</span>
+                                  <span>{selectedRunDetails.automationTool}</span>
+                                </div>
+                              </div>
+                              {/* Row 3: Status + Started + Ended + Exit */}
+                              <div className="flex flex-wrap gap-x-4 gap-y-1">
+                                <span><strong>Status:</strong> <span className={`status-badge ${selectedRunDetails.status}`}>{selectedRunDetails.status}</span></span>
+                                <span><strong>Started:</strong> {new Date(selectedRunDetails.startTime).toLocaleString()}</span>
+                                {selectedRunDetails.endTime && <span><strong>Ended:</strong> {new Date(selectedRunDetails.endTime).toLocaleString()}</span>}
+                                {selectedRunDetails.exitCode !== undefined && <span><strong>Exit Code:</strong> {selectedRunDetails.exitCode}</span>}
+                                {selectedRunDetails.tags && selectedRunDetails.tags.length > 0 && (
+                                  <span><strong>Tags:</strong> {selectedRunDetails.tags.join(', ')}</span>
+                                )}
+                              </div>
+                            </div>
+                          </div>
+                        )}
+                      </div>
+                    )}
+                  </div>
+                  {/* Run History Component End  */}
+
+                </div>
+                <div className="flex-1 flex flex-col min-w-0 min-h-0 overflow-y-auto overflow-x-hidden">
+
+                  {/* Playwright Report Component Start */}
+                  <div className="card-section overflow-hidden">
+                    <div className="w-full flex items-center justify-between pointer-events-none select-none">
+                      <h2 className="section-title mb-0">
+                        <span className="text-xl">📊</span>
+                        Playwright Report
+                      </h2>
+                    </div>
+                    {reports.length > 0 && (
+                      <section className="mt-2 flex-1 flex flex-col min-h-0 overflow-y-auto overflow-x-hidden pr-1 pb-2 scrollbar-thin scrollbar-thumb-primary/20 hover:scrollbar-thumb-primary/40">
+                        <h2 className="text-sm font-semibold text-foreground mb-3 px-1 flex items-center gap-1.5 opacity-90"><span className="text-lg">📂</span> {Object.keys(organizedReports)[0]} /</h2>
+                        <div className="space-y-3 px-1">
+                          {/* Direct reports (root level) */}
+                          {directReports.length > 0 && (
+                            <div className="space-y-1.5 animate-in fade-in duration-300">
+                              {directReports.map(({ report }) => (
+                                <div key={report.name} className="flex items-center justify-between p-2.5 rounded-lg border border-border/80 bg-card hover:bg-muted/30 transition-all hover:border-primary/30 group min-w-0">
+                                  <div className="flex flex-col min-w-0 mr-3">
+                                    <span className="text-sm font-medium text-foreground break-all group-hover:text-primary transition-colors flex items-center gap-2">
+                                      <span className="text-muted-foreground group-hover:text-primary/70">📄</span>
+                                      {report.name}
+                                    </span>
+                                    <small className="text-[10px] text-muted-foreground truncate flex items-center gap-1 mt-0.5 ml-6">
+                                      <span className="opacity-70">🕒</span> {new Date(report.modifiedAt).toLocaleString()}
+                                    </small>
+                                  </div>
+                                  <button
+                                    onClick={() => setSelectedReport(report)}
+                                    className="inline-flex items-center justify-center gap-1 whitespace-nowrap shrink-0 rounded-full bg-primary text-primary-foreground text-[0.7rem] font-semibold px-3 py-1 shadow hover:shadow-md hover:bg-primary/90 transition-all hover:scale-105 active:scale-95"
+                                    style={{ padding: '0.4rem 0.8rem', fontSize: '0.75rem' }}
+                                  >
+                                    View
+                                  </button>
+                                </div>
+                              ))}
+                            </div>
+                          )}
+
+                          {/* Grouped reports (in subfolders) */}
+                          {Object.entries(groupedByFolder).map(([folderName, items]) => (
+                            <div key={folderName} className="border border-border/60 rounded-xl overflow-hidden bg-card shadow-sm animate-in slide-in-from-bottom-2 fade-in">
+                              <div className="flex items-center p-2.5 bg-secondary/30 hover:bg-secondary/60 transition-colors border-b border-transparent hover:border-border/30 group">
+                                <button
+                                  className={`w-6 h-6 flex items-center justify-center rounded hover:bg-background/80 text-muted-foreground hover:text-foreground shrink-0 transition-all ${expandedFolders.has(folderName) ? 'rotate-90 text-primary' : ''}`}
+                                  onClick={() => toggleFolderExpansion(folderName)}
+                                  title={expandedFolders.has(folderName) ? 'Collapse' : 'Expand'}
+                                >
+                                  ▶
+                                </button>
+                                <span className={`ml-1.5 text-base transition-transform ${expandedFolders.has(folderName) ? 'scale-110' : ''}`}>📁</span>
+                                <span className="ml-2 text-sm font-semibold text-foreground truncate flex-1 group-hover:text-primary transition-colors">{folderName}</span>
+                                <span className="text-[10px] font-medium text-muted-foreground bg-background/80 px-2 py-0.5 rounded-full border border-border/50 shrink-0">{items.length} file{items.length !== 1 ? 's' : ''}</span>
+                              </div>
+
+                              {expandedFolders.has(folderName) && (
+                                <div className="p-2 space-y-1.5 bg-background/30 animate-in fade-in zoom-in-95 duration-200 origin-top">
+                                  {items.map(({ report }) => (
+                                    <div key={`${folderName}-${report.path}`} className="flex items-center justify-between p-2 pl-3 rounded-lg border border-transparent hover:border-border hover:bg-card transition-all group/item">
+                                      <div className="flex flex-col min-w-0 mr-2">
+                                        <span className="text-sm text-foreground break-all group-hover/item:text-primary transition-colors flex items-center gap-1.5">
+                                          <span className="text-[10px] text-muted-foreground">↳</span>
+                                          <span className="text-muted-foreground group-hover/item:text-primary/70">📄</span>
+                                          {report.name}
+                                        </span>
+                                        <small className="text-[10px] text-muted-foreground truncate ml-6 opacity-80">{new Date(report.modifiedAt).toLocaleString()}</small>
+                                      </div>
+                                      <button
+                                        onClick={() => setSelectedReport(report)}
+                                        className="inline-flex items-center justify-center gap-1 whitespace-nowrap shrink-0 rounded-full bg-primary text-primary-foreground text-[0.7rem] font-semibold px-3 py-1 shadow hover:shadow-md hover:bg-primary/90 transition-all hover:scale-105 active:scale-95"
+                                        style={{ padding: '0.35rem 0.7rem', fontSize: '0.7rem' }}
+                                      >
+                                        View
+                                      </button>
+                                    </div>
+                                  ))}
+                                </div>
+                              )}
                             </div>
                           ))}
                         </div>
-                      )}
-                    </div>
-                  ))}
+                      </section>
+                    )}
+                    {reports.length === 0 && (
+                      <section className="mt-2 flex-1 flex flex-col items-center justify-center min-h-0 opacity-70 bg-secondary/20 rounded-xl border border-dashed border-border/60">
+                        <div className="text-4xl mb-3 opacity-50">📭</div>
+                        <p className="text-sm text-muted-foreground font-medium">No Reports Available</p>
+                        <p className="text-xs text-muted-foreground/70 mt-1">Run tests to generate reports here</p>
+                      </section>
+                    )}
+
+                    {selectedReport && (
+                      <div className="fixed inset-0 z-[100] flex items-center justify-center bg-background/80 backdrop-blur-md p-4 sm:p-6 sm:py-10 animate-in fade-in duration-200" onClick={() => setSelectedReport(null)}>
+                        <div className="w-full h-full max-w-7xl bg-card flex flex-col rounded-2xl border border-border shadow-2xl overflow-hidden animate-in zoom-in-95 duration-200" onClick={(e) => e.stopPropagation()}>
+                          <div className="flex flex-row items-center justify-between p-3.5 px-5 border-b border-border bg-muted/40 shrink-0">
+                            <h2 className="text-base font-semibold text-foreground truncate flex items-center gap-2.5">
+                              <span className="bg-primary/10 text-primary p-1 rounded-md text-sm">📊</span>
+                              {selectedReport.name}
+                            </h2>
+                            <button className="w-8 h-8 flex items-center justify-center rounded-full hover:bg-destructive/10 text-muted-foreground hover:text-destructive transition-colors text-lg shrink-0" onClick={() => setSelectedReport(null)}>
+                              ✕
+                            </button>
+                          </div>
+                          <div className="flex-1 w-full relative bg-white overflow-hidden">
+                            <iframe
+                              src={`${API_BASE_URL}/report-file/index.html?reportPath=${encodeURIComponent(selectedReport.path)}`}
+                              title="Playwright Report"
+                              className="absolute inset-0 w-full h-full border-0"
+                            />
+                          </div>
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                  {/* Playwright Report Component End */}
+
                 </div>
-              </section>
-            )}
-            {reports.length === 0 && (
-              <section className="reports-section-empty">
-                <p className="empty-message">No reports available</p>
-              </section>
-            )}
-          </div>
+              </div>
+
+              {/* Bottom Row: Execution Output full width */}
+              <div className="flex-1 flex flex-col min-h-0 w-full">
+
+                {/* Execution Output Component Start */}
+                <>
+                  {/* Logs Console */}
+                  <div className="card-section">
+                    <div className="w-full flex items-center justify-between pointer-events-none select-none">
+                      <h2 className="section-title mb-0">
+                        <span className="text-xl">📟</span>
+                        Execution Output
+                      </h2>
+                    </div>
+                    <div className="mt-2 flex-1 flex flex-col min-h-0">
+                      <div className="flex flex-col h-full w-full min-h-0">
+                        {(!running && logs.length === 0) && (
+                          <div className="mt-2 flex-1 flex flex-col items-center justify-center min-h-0 opacity-70 bg-secondary/20 rounded-xl border border-dashed border-border/60">
+                            <div className="text-4xl mb-3 opacity-50">📟</div>
+                            <p className="text-sm text-muted-foreground font-medium">No Execution Output</p>
+                            <p className="text-xs text-muted-foreground/70 mt-1">Start a test run to see execution output here</p>
+                          </div>
+                        )}
+                        {(running || logs.length > 0) && (
+                          <>
+                            {runId && (
+                              <div className="flex items-center gap-2 mb-2 text-sm flex-shrink-0">
+                                <span className="text-muted-foreground">Run Id: </span>
+
+                                <code className="bg-destructive/10 text-destructive px-2 py-0.5 rounded font-mono text-xs">
+                                  run-id {runId}
+                                </code>
+                                {exitCode !== null && (
+                                  <div className={exitCode === 0 ? "text-success" : "text-destructive"}>
+                                    <span className={`status-badge ${exitCode === 0 ? "bg-success/15 text-success" : "bg-destructive/15 text-destructive"}`}>
+                                      Exit Code: {exitCode}
+                                    </span>
+                                  </div>
+                                )}
+                                {running && (
+                                  <button
+                                    onClick={handleStop}
+                                    className="inline-flex items-center justify-center whitespace-nowrap rounded-md text-xs font-medium ring-offset-background transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 bg-destructive text-destructive-foreground hover:bg-destructive/90 h-8 px-3 ml-4"
+                                  >
+                                    ⏹️ Stop Execution
+                                  </button>
+                                )}
+                              </div>
+                            )}
+                            <div className="terminal-output flex-1 overflow-y-auto min-h-0 relative">
+                              <div className="absolute inset-0 p-4">
+                                {logs.length === 0 ? (
+                                  <p>Waiting for output...</p>
+                                ) : (
+                                  <>
+                                    {logs.map((log, idx) => {
+                                      let logColor = "text-white"; // Default color
+
+                                      if (
+                                        log.includes("Error") ||
+                                        log.includes("FAIL") ||
+                                        log.includes("❌")
+                                      ) {
+                                        logColor = "text-[#ff6b6b]";
+                                      } else if (log.includes("PASS") || log.includes("✅")) {
+                                        logColor = "text-[#51cf66]";
+                                      } else if (log.includes("▶️")) {
+                                        logColor = "text-[#4dabf7]";
+                                      } else if (log.includes("📡")) {
+                                        logColor = "text-[#a78bfa]";
+                                      }
+                                      return (
+                                        <div key={idx} className={`log-line ${logColor}`}>
+                                          {log}
+                                        </div>
+                                      );
+                                    })}
+
+                                    <div ref={consoleEndRef} />
+                                  </>
+                                )}
+                              </div>
+                            </div>
+                          </>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+                </>
+                {/* Execution Output Component End */}
+
+              </div>
+            </div>
+          )}
+
+          {/* If 1 or 2 are active (2 columns: Config on left, others stacked on right) */}
+          {activeCount > 0 && activeCount < 3 && (
+            <div className="w-full h-full flex flex-col gap-3 min-h-0 shrink-0 transition-all duration-300 lg:w-1/2">
+              {isRunHistoryPinned && (
+                <div className={`flex flex-col min-h-0 order-first ${isDoubleActive ? 'h-1/2' : 'h-full'}`}>
+
+                  {/* Run History Component Start */}
+                  <div className="card-section">
+                    <div className="w-full flex items-center justify-between pointer-events-none select-none">
+                      <h2 className="section-title mb-0">
+                        <span className="text-xl">📋</span>
+                        Run History
+                      </h2>
+                    </div>
+                    {loadingRuns && <p className="loading">Loading runs...</p>}
+                    {runs.length === 0 && !loadingRuns && (
+                      <div className="mt-2 flex-1 flex flex-col items-center justify-center min-h-0 opacity-70 bg-secondary/20 rounded-xl border border-dashed border-border/60">
+                        <div className="text-4xl mb-3 opacity-50">🕓</div>
+                        <p className="text-sm text-muted-foreground font-medium">No Runs Yet</p>
+                        <p className="text-xs text-muted-foreground/70 mt-1">Run a test to see history here</p>
+                      </div>
+                    )}
+                    {runs.length > 0 && (
+                      <div className="mt-2 flex-1 flex flex-col min-h-0">
+                        <div className="flex-1 overflow-y-auto pr-1 pb-2 scrollbar-thin scrollbar-thumb-primary/20 hover:scrollbar-thumb-primary/40 min-h-0">
+                          <div className="space-y-1.5">
+                            {runs.map((run) => (
+                              <button
+                                key={run.runId}
+                                onClick={() => handleSelectRun(run)}
+                                className={`w-full flex items-center justify-between p-2 rounded-lg border text-left transition-all ${selectedRunDetails?.runId === run.runId ? "border-primary/40 bg-secondary shadow-sm" : "border-border hover:bg-muted/50"}`}
+                              >
+                                <div className="flex items-center gap-2">
+                                  <span className="run-status" data-status={run.status}>
+                                    {run.status === 'completed' && '✅'}
+                                    {run.status === 'failed' && '❌'}
+                                    {run.status === 'running' && '▶️'}
+                                    {run.status === 'pending' && '⏳'}
+                                    {run.status === 'cancelled' && '⏹️'}
+                                  </span>
+                                  <div>
+                                    <span className="text-sm font-medium text-foreground">
+                                      {run.specPath.split('/').pop()}
+                                    </span>
+                                    <p className="text-xs text-muted-foreground">{run.specPath}</p>
+                                  </div>
+                                </div>
+                                <span className="text-xs text-muted-foreground">
+                                  <small>{run.automationTool}</small>
+                                  <small>{new Date(run.startTime).toLocaleTimeString()}</small>
+                                </span>
+                              </button>
+                            ))}
+                          </div>
+                        </div>
+                        {selectedRunDetails && (
+                          <div className="border-t border-border pt-2 mt-2 shrink-0">
+                            <h3 className="text-sm font-semibold text-foreground mb-2 flex items-center gap-1.5">
+                              <span className="text-base">📌</span> Run Details
+                            </h3>
+                            <div className="space-y-1.5 text-xs">
+                              {/* Row 1: Run ID full width */}
+                              <div className="flex gap-2 items-center">
+                                <span className="text-muted-foreground shrink-0">Run ID:</span>
+                                <code className="bg-destructive/10 text-destructive px-2 py-0.5 rounded font-mono text-[10px] truncate flex-1">
+                                  {selectedRunDetails.runId}
+                                </code>
+                              </div>
+                              {/* Row 2: Mode + Spec + Tool + Exit side by side */}
+                              <div className="flex gap-4 items-center flex-wrap">
+                                <div className="flex gap-1.5 items-center shrink-0">
+                                  <span className="text-muted-foreground">Execution Mode:</span>
+                                  <span>{(selectedRunDetails as any).executionMode === 'snapshot' ? '📦 Git Snapshot' : '📁 Local Repository'}</span>
+                                </div>
+                                <div className="flex gap-1.5 items-center min-w-0">
+                                  <span className="text-muted-foreground shrink-0">Spec:</span>
+                                  <span className="truncate">{selectedRunDetails.specPath}</span>
+                                </div>
+                                <div className="flex gap-1.5 items-center shrink-0">
+                                  <span className="text-muted-foreground">Tool:</span>
+                                  <span>{selectedRunDetails.automationTool}</span>
+                                </div>
+                              </div>
+                              {/* Row 3: Status + Started + Ended + Exit */}
+                              <div className="flex flex-wrap gap-x-4 gap-y-1">
+                                <span><strong>Status:</strong> <span className={`status-badge ${selectedRunDetails.status}`}>{selectedRunDetails.status}</span></span>
+                                <span><strong>Started:</strong> {new Date(selectedRunDetails.startTime).toLocaleString()}</span>
+                                {selectedRunDetails.endTime && <span><strong>Ended:</strong> {new Date(selectedRunDetails.endTime).toLocaleString()}</span>}
+                                {selectedRunDetails.exitCode !== undefined && <span><strong>Exit Code:</strong> {selectedRunDetails.exitCode}</span>}
+                                {selectedRunDetails.tags && selectedRunDetails.tags.length > 0 && (
+                                  <span><strong>Tags:</strong> {selectedRunDetails.tags.join(', ')}</span>
+                                )}
+                              </div>
+                            </div>
+                          </div>
+                        )}
+                      </div>
+                    )}
+                  </div>
+                  {/* Run History Component End  */}
+
+                </div>
+              )}
+              {isReportPinned && (
+                <div className={`flex flex-col min-h-0 ${!isRunHistoryPinned && !isExecOutputPinned ? 'order-first' : ''} ${isDoubleActive ? 'h-1/2' : 'h-full flex-1 overflow-y-auto overflow-x-hidden'}`}>
+
+                  {/* Playwright Report Component Start */}
+                  <div className="card-section">
+                    <div className="w-full flex items-center justify-between pointer-events-none select-none">
+                      <h2 className="section-title mb-0">
+                        <span className="text-xl">📊</span>
+                        Playwright Report
+                      </h2>
+                    </div>
+                    {reports.length > 0 && (
+                      <section className="mt-2 flex-1 flex flex-col min-h-0 overflow-y-auto pr-1 pb-2 scrollbar-thin scrollbar-thumb-primary/20 hover:scrollbar-thumb-primary/40">
+                        <h2 className="text-sm font-semibold text-foreground mb-3 px-1 flex items-center gap-1.5 opacity-90"><span className="text-lg">📂</span> {Object.keys(organizedReports)[0]} /</h2>
+                        <div className="space-y-3 px-1">
+                          {/* Direct reports (root level) */}
+                          {directReports.length > 0 && (
+                            <div className="space-y-1.5 animate-in fade-in duration-300">
+                              {directReports.map(({ report }) => (
+                                <div key={report.name} className="flex items-center justify-between p-2.5 rounded-lg border border-border/80 bg-card hover:bg-muted/30 transition-all hover:border-primary/30 group">
+                                  <div className="flex flex-col min-w-0 mr-3">
+                                    <span className="text-sm font-medium text-foreground break-all group-hover:text-primary transition-colors flex items-center gap-2">
+                                      <span className="text-muted-foreground group-hover:text-primary/70">📄</span>
+                                      {report.name}
+                                    </span>
+                                    <small className="text-[10px] text-muted-foreground truncate flex items-center gap-1 mt-0.5 ml-6">
+                                      <span className="opacity-70">🕒</span> {new Date(report.modifiedAt).toLocaleString()}
+                                    </small>
+                                  </div>
+                                  <button
+                                    onClick={() => setSelectedReport(report)}
+                                    className="inline-flex items-center justify-center gap-1 whitespace-nowrap shrink-0 rounded-full bg-primary text-primary-foreground text-[0.7rem] font-semibold px-3 py-1 shadow hover:shadow-md hover:bg-primary/90 transition-all hover:scale-105 active:scale-95"
+                                    style={{ padding: '0.4rem 0.8rem', fontSize: '0.75rem' }}
+                                  >
+                                    View Report
+                                  </button>
+                                </div>
+                              ))}
+                            </div>
+                          )}
+
+                          {/* Grouped reports (in subfolders) */}
+                          {Object.entries(groupedByFolder).map(([folderName, items]) => (
+                            <div key={folderName} className="border border-border/60 rounded-xl overflow-hidden bg-card shadow-sm animate-in slide-in-from-bottom-2 fade-in">
+                              <div className="flex items-center p-2.5 bg-secondary/30 hover:bg-secondary/60 transition-colors border-b border-transparent hover:border-border/30 group">
+                                <button
+                                  className={`w-6 h-6 flex items-center justify-center rounded hover:bg-background/80 text-muted-foreground hover:text-foreground shrink-0 transition-all ${expandedFolders.has(folderName) ? 'rotate-90 text-primary' : ''}`}
+                                  onClick={() => toggleFolderExpansion(folderName)}
+                                  title={expandedFolders.has(folderName) ? 'Collapse' : 'Expand'}
+                                >
+                                  ▶
+                                </button>
+                                <span className={`ml-1.5 text-base transition-transform ${expandedFolders.has(folderName) ? 'scale-110' : ''}`}>📁</span>
+                                <span className="ml-2 text-sm font-semibold text-foreground truncate flex-1 group-hover:text-primary transition-colors">{folderName}</span>
+                                <span className="text-[10px] font-medium text-muted-foreground bg-background/80 px-2 py-0.5 rounded-full border border-border/50 shrink-0">{items.length} file{items.length !== 1 ? 's' : ''}</span>
+                              </div>
+
+                              {expandedFolders.has(folderName) && (
+                                <div className="p-2 space-y-1.5 bg-background/30 animate-in fade-in zoom-in-95 duration-200 origin-top">
+                                  {items.map(({ report }) => (
+                                    <div key={`${folderName}-${report.path}`} className="flex items-center justify-between p-2 pl-3 rounded-lg border border-transparent hover:border-border hover:bg-card transition-all group/item">
+                                      <div className="flex flex-col min-w-0 mr-2">
+                                        <span className="text-sm text-foreground break-all group-hover/item:text-primary transition-colors flex items-center gap-1.5">
+                                          <span className="text-[10px] text-muted-foreground">↳</span>
+                                          <span className="text-muted-foreground group-hover/item:text-primary/70">📄</span>
+                                          {report.name}
+                                        </span>
+                                        <small className="text-[10px] text-muted-foreground truncate ml-6 opacity-80">{new Date(report.modifiedAt).toLocaleString()}</small>
+                                      </div>
+                                      <button
+                                        onClick={() => setSelectedReport(report)}
+                                        className="inline-flex items-center justify-center gap-1 whitespace-nowrap shrink-0 rounded-full bg-primary text-primary-foreground text-[0.7rem] font-semibold px-3 py-1 shadow hover:shadow-md hover:bg-primary/90 transition-all hover:scale-105 active:scale-95"
+                                        style={{ padding: '0.35rem 0.7rem', fontSize: '0.7rem' }}
+                                      >
+                                        View
+                                      </button>
+                                    </div>
+                                  ))}
+                                </div>
+                              )}
+                            </div>
+                          ))}
+                        </div>
+                      </section>
+                    )}
+                    {reports.length === 0 && (
+                      <section className="mt-2 flex-1 flex flex-col items-center justify-center min-h-0 opacity-70 bg-secondary/20 rounded-xl border border-dashed border-border/60">
+                        <div className="text-4xl mb-3 opacity-50">📭</div>
+                        <p className="text-sm text-muted-foreground font-medium">No Reports Available</p>
+                        <p className="text-xs text-muted-foreground/70 mt-1">Run tests to generate reports here</p>
+                      </section>
+                    )}
+
+                    {selectedReport && (
+                      <div className="fixed inset-0 z-[100] flex items-center justify-center bg-background/80 backdrop-blur-md p-4 sm:p-6 sm:py-10 animate-in fade-in duration-200" onClick={() => setSelectedReport(null)}>
+                        <div className="w-full h-full max-w-7xl bg-card flex flex-col rounded-2xl border border-border shadow-2xl overflow-hidden animate-in zoom-in-95 duration-200" onClick={(e) => e.stopPropagation()}>
+                          <div className="flex flex-row items-center justify-between p-3.5 px-5 border-b border-border bg-muted/40 shrink-0">
+                            <h2 className="text-base font-semibold text-foreground truncate flex items-center gap-2.5">
+                              <span className="bg-primary/10 text-primary p-1 rounded-md text-sm">📊</span>
+                              {selectedReport.name}
+                            </h2>
+                            <button className="w-8 h-8 flex items-center justify-center rounded-full hover:bg-destructive/10 text-muted-foreground hover:text-destructive transition-colors text-lg shrink-0" onClick={() => setSelectedReport(null)}>
+                              ✕
+                            </button>
+                          </div>
+                          <div className="flex-1 w-full relative bg-white overflow-hidden">
+                            <iframe
+                              src={`${API_BASE_URL}/report-file/index.html?reportPath=${encodeURIComponent(selectedReport.path)}`}
+                              title="Playwright Report"
+                              className="absolute inset-0 w-full h-full border-0"
+                            />
+                          </div>
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                  {/* Playwright Report Component End */}
+
+                </div>
+              )}
+              {isExecOutputPinned && (
+                <div className={`flex flex-col min-h-0 order-last ${isDoubleActive ? 'h-1/2' : 'h-full'}`}>
+
+                  {/* Execution Output Component Start */}
+                  <>
+                    {/* Logs Console */}
+                    <div className="card-section">
+                      <div className="w-full flex items-center justify-between pointer-events-none select-none">
+                        <h2 className="section-title mb-0">
+                          <span className="text-xl">📟</span>
+                          Execution Output
+                        </h2>
+                      </div>
+                      <div className="mt-2 flex-1 flex flex-col min-h-0">
+                        <div className="flex flex-col h-full w-full min-h-0">
+                          {(!running && logs.length === 0) && (
+                            <div className="mt-2 flex-1 flex flex-col items-center justify-center min-h-0 opacity-70 bg-secondary/20 rounded-xl border border-dashed border-border/60">
+                              <div className="text-4xl mb-3 opacity-50">📟</div>
+                              <p className="text-sm text-muted-foreground font-medium">No Execution Output</p>
+                              <p className="text-xs text-muted-foreground/70 mt-1">Start a test run to see execution output here</p>
+                            </div>
+                          )}
+                          {(running || logs.length > 0) && (
+                            <>
+                              {runId && (
+                                <div className="flex items-center gap-2 mb-2 text-sm flex-shrink-0">
+                                  <span className="text-muted-foreground">Run Id: </span>
+
+                                  <code className="bg-destructive/10 text-destructive px-2 py-0.5 rounded font-mono text-xs">
+                                    run-id {runId}
+                                  </code>
+                                  {exitCode !== null && (
+                                    <div className={exitCode === 0 ? "text-success" : "text-destructive"}>
+                                      <span className={`status-badge ${exitCode === 0 ? "bg-success/15 text-success" : "bg-destructive/15 text-destructive"}`}>
+                                        Exit Code: {exitCode}
+                                      </span>
+                                    </div>
+                                  )}
+                                  {running && (
+                                    <button
+                                      onClick={handleStop}
+                                      className="inline-flex items-center justify-center whitespace-nowrap rounded-md text-xs font-medium ring-offset-background transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 bg-destructive text-destructive-foreground hover:bg-destructive/90 h-8 px-3 ml-4"
+                                    >
+                                      ⏹️ Stop Execution
+                                    </button>
+                                  )}
+                                </div>
+                              )}
+                              <div className="terminal-output flex-1 overflow-y-auto min-h-0 relative">
+                                <div className="absolute inset-0 p-4">
+                                  {logs.length === 0 ? (
+                                    <p>Waiting for output...</p>
+                                  ) : (
+                                    <>
+                                      {logs.map((log, idx) => {
+                                        let logColor = "text-white"; // Default color
+
+                                        if (
+                                          log.includes("Error") ||
+                                          log.includes("FAIL") ||
+                                          log.includes("❌")
+                                        ) {
+                                          logColor = "text-[#ff6b6b]";
+                                        } else if (log.includes("PASS") || log.includes("✅")) {
+                                          logColor = "text-[#51cf66]";
+                                        } else if (log.includes("▶️")) {
+                                          logColor = "text-[#4dabf7]";
+                                        } else if (log.includes("📡")) {
+                                          logColor = "text-[#a78bfa]";
+                                        }
+                                        return (
+                                          <div key={idx} className={`log-line ${logColor}`}>
+                                            {log}
+                                          </div>
+                                        );
+                                      })}
+
+                                      <div ref={consoleEndRef} />
+                                    </>
+                                  )}
+                                </div>
+                              </div>
+                            </>
+                          )}
+                        </div>
+                      </div>
+                    </div>
+                  </>
+                  {/* Execution Output Component End */}
+
+                </div>
+              )}
+            </div>
+          )}
         </div>
       </main>
-
-      {/* Report Modal */}
-      {selectedReport && (
-        <div className="modal-overlay" onClick={() => setSelectedReport(null)}>
-          <div className="modal-content" onClick={(e) => e.stopPropagation()}>
-            <div className="modal-header">
-              <h2>{selectedReport.name}</h2>
-              <button className="modal-close" onClick={() => setSelectedReport(null)}>
-                ✕
-              </button>
-            </div>
-            <iframe
-              src={`${API_BASE_URL}/report-file/index.html?reportPath=${encodeURIComponent(selectedReport.path)}`}
-              title="Playwright Report"
-              className="report-iframe"
-            />
-          </div>
-        </div>
-      )}
-
-      <footer className="app-footer">
-        <p>Backend running at: {API_BASE_URL}</p>
-      </footer>
     </div>
   );
 }

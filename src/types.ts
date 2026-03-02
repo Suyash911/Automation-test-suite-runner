@@ -44,7 +44,7 @@ export interface RunsResponse {
 }
 
 export interface RunEvent {
-  type: 'start' | 'log' | 'complete' | 'error' | 'connected' | 'cancelled';
+  type: 'start' | 'log' | 'step' | 'complete' | 'error' | 'connected' | 'cancelled';
   runId?: string;
   level?: 'stdout' | 'stderr';
   message?: string;
