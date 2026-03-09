@@ -795,7 +795,7 @@ function App() {
 
                       <div>
                         <label className="text-sm font-medium text-foreground mb-1 block">
-                          Execution Mode:
+                          Execution Mode :
                         </label>
                         <div className="flex gap-0 rounded-lg overflow-hidden border w-full">
                           <button
@@ -821,7 +821,7 @@ function App() {
                         <div className="space-y-2">
                           <div>
                             <label htmlFor="repoFolder" className="text-sm font-medium text-foreground mb-1 block">
-                              Repository Folder:
+                              Repository Folder :
                             </label>
                             <input
                               id="repoFolder"
@@ -836,7 +836,7 @@ function App() {
 
                           <div>
                             <label htmlFor="pattern" className="text-sm font-medium text-foreground mb-1 block">
-                              Spec Pattern (optional):
+                              Spec Pattern (optional) :
                             </label>
                             <input
                               id="pattern"
@@ -874,7 +874,7 @@ function App() {
                           {/* Git Repo URL */}
                           <div>
                             <label htmlFor="gitRepositoryUrl" className="text-sm font-semibold text-foreground mb-2 flex items-center gap-1.5">
-                              🔗 Git Repository URL
+                              🔗 Git Repository URL :
                             </label>
                             <div className="flex gap-2">
                               <input
@@ -909,7 +909,7 @@ function App() {
                           {/* Branch */}
                           <div>
                             <label htmlFor="gitBranch" className="text-sm font-medium text-foreground mb-1 block">
-                              Branch:
+                              Branch :
                             </label>
                             {gitBranches.length > 0 ? (
                               <select
@@ -945,7 +945,7 @@ function App() {
                           {/* Spec Pattern */}
                           <div>
                             <label htmlFor="gitPattern" className="text-sm font-medium text-foreground mb-1 block">
-                              Spec Pattern (optional):
+                              Spec Pattern (optional) :
                             </label>
                             <input
                               id="gitPattern"
@@ -998,7 +998,7 @@ function App() {
                       {executionMode === 'local' && specs.length > 0 && (
                         <div className="space-y-2 pb-2 border-b border-border">
                           <label className="text-sm font-medium text-foreground mb-1 block">
-                            Select Spec File ({specs.length} found)
+                            Select Spec File ({specs.length} found) :
                           </label>
                           <select
                             value={selectedSpec}
@@ -1043,7 +1043,7 @@ function App() {
                         <div className="space-y-2 pb-2 mb-2">
                           <div>
                             <label htmlFor="browser" className="text-sm font-medium text-foreground mb-1 block">
-                              Browser:
+                              Browser :
                             </label>
                             <select
                               id="browser"
@@ -1065,7 +1065,7 @@ function App() {
                             <label className="flex items-center justify-between p-2.5 rounded-lg border border-border bg-card hover:bg-muted/50 transition-colors cursor-pointer group">
                               <div className="space-y-0.5">
                                 <span className="text-sm font-medium text-foreground block group-hover:text-primary transition-colors">
-                                  Headed Mode (show browser window)
+                                  Headed Mode (show browser window) :
                                 </span>
                               </div>
                               <input
@@ -1078,29 +1078,34 @@ function App() {
                               />
                             </label>
 
-                            {/* Parallel Execution Block */}
-                            <div className="p-2.5 rounded-lg border border-border bg-card space-y-3 border-t-2 border-t-primary/20 shadow-sm">
-                              <div className="flex items-center justify-between">
-                                <div className="space-y-0.5">
-                                  <span className="text-sm font-medium text-foreground block">
-                                    Fully Parallel Execution : {renderFullyParallelStatus()}
-                                  </span>
+                            {/* Fully Parallel Execution Block */}
+                            <div className="p-2.5 rounded-lg border border-border bg-card space-y-2 border-t-2 border-t-primary/20 shadow-sm mt-4">
+                              <div className="flex flex-col">
+                                <span className="text-base font-medium text-foreground block">
+                                  Fully Parallel Execution :
+                                </span>
+                                <div className="mt-1">
+                                  {renderFullyParallelStatus()}
                                 </div>
                               </div>
+                            </div>
 
-                              <div className="flex items-center justify-between pt-2 border-t border-border/50">
-                                <div className="space-y-0.5">
-                                  <span className="text-sm font-medium text-foreground block">
-                                    Workers : {renderWorkersStatus()}
-                                  </span>
+                            {/* Workers Block */}
+                            <div className="p-2.5 rounded-lg border border-border bg-card space-y-3 border-t-2 border-t-primary/20 shadow-sm mt-4">
+                              <div className="flex flex-col">
+                                <span className="text-base font-medium text-foreground block">
+                                  Workers :
+                                </span>
+                                <div className="mt-1">
+                                  {renderWorkersStatus()}
                                 </div>
                               </div>
 
                               <div>
                                 {tool === 'playwright' && (
                                   <>
-                                    <label htmlFor="override-workers" className="flex items-center gap-2 cursor-pointer group">
-                                      <span className="text-[10px] font-medium text-muted-foreground group-hover:text-primary transition-colors">
+                                    <label htmlFor="override-workers" className="flex items-center gap-2 cursor-pointer group mt-2">
+                                      <span className="text-sm font-medium text-muted-foreground group-hover:text-primary transition-colors">
                                         Do you want to override the workers?
                                       </span>
                                       <input
@@ -1115,29 +1120,29 @@ function App() {
                                           }
                                         }}
                                         disabled={running}
-                                        className="h-4 w-4 rounded border-border text-primary focus:ring-primary cursor-pointer shrink-0"
+                                        className="h-5 w-5 rounded border-border text-primary focus:ring-primary cursor-pointer shrink-0"
                                       />
                                     </label>
 
                                     {/* Dynamic Worker Input */}
                                     {overrideWorkers && (
-                                      <div className="pt-2 flex gap-3 items-center animate-in slide-in-from-top-1 fade-in duration-200">
-                                        <div className="relative flex-1">
+                                      <div className="pt-3 flex gap-3 items-center animate-in slide-in-from-top-1 fade-in duration-200">
+                                        <div className="relative w-[140px] shrink-0">
                                           <input
                                             type="number"
                                             min="1"
                                             value={workersOverride ?? ''}
                                             onChange={(e) => handleWorkersOverrideChange(e.target.value)}
-                                            placeholder="Enter number of workers (minimum 1)"
+                                            placeholder="Enter Number"
                                             disabled={running}
-                                            className="flex h-8 w-full rounded-md border border-primary/50 bg-background/50 pl-6 pr-3 py-1 text-sm ring-offset-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 font-mono text-primary placeholder:font-sans placeholder:text-muted-foreground transition-all"
+                                            className="flex h-10 w-full rounded-md border border-primary/50 bg-background/50 pl-3 pr-2 py-2 text-sm ring-offset-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 font-mono text-primary placeholder:font-sans placeholder:text-muted-foreground transition-all focus:border-primary"
                                           />
                                         </div>
-                                        <p className="text-[10px] text-muted-foreground leading-tight w-[60%] border-l border-border/50 pl-2">
+                                        <p className="text-xs text-muted-foreground leading-tight flex-1 border-l border-border/50 pl-3">
                                           <span className="text-destructive font-medium flex items-center gap-1">
                                             Setting workers to 1 disables parallel execution
                                           </span>
-                                          {workersError && <span className="workers-error">{workersError}</span>}
+                                          {workersError && <span className="workers-error text-destructive block mt-1">{workersError}</span>}
                                         </p>
                                       </div>
                                     )}
@@ -1241,7 +1246,7 @@ function App() {
                               {/* Row 2: Mode + Spec + Tool side by side */}
                               <div className="flex gap-4 items-center flex-wrap">
                                 <div className="flex gap-1.5 items-center shrink-0">
-                                  <span className="text-muted-foreground">Execution Mode:</span>
+                                  <span className="text-muted-foreground">Execution Mode :</span>
                                   <span>{(selectedRunDetails as any).executionMode === 'snapshot' ? '📦 Git Snapshot' : '📁 Local Repository'}</span>
                                 </div>
                                 <div className="flex gap-1.5 items-center min-w-0">
@@ -1557,7 +1562,7 @@ function App() {
                               {/* Row 2: Mode + Spec + Tool + Exit side by side */}
                               <div className="flex gap-4 items-center flex-wrap">
                                 <div className="flex gap-1.5 items-center shrink-0">
-                                  <span className="text-muted-foreground">Execution Mode:</span>
+                                  <span className="text-muted-foreground">Execution Mode :</span>
                                   <span>{(selectedRunDetails as any).executionMode === 'snapshot' ? '📦 Git Snapshot' : '📁 Local Repository'}</span>
                                 </div>
                                 <div className="flex gap-1.5 items-center min-w-0">
