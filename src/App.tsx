@@ -20,9 +20,21 @@ interface PlaywrightConfigStatus {
 }
 
 function App() {
-  const [isRunHistoryPinned, setIsRunHistoryPinned] = useState(true);
+   const [isRunHistoryPinned, setIsRunHistoryPinned] = useState(true);
   const [isExecOutputPinned, setIsExecOutputPinned] = useState(true);
   const [isReportPinned, setIsReportPinned] = useState(true);
+
+  // Theme settings
+  const [isDarkMode, setIsDarkMode] = useState(false);
+
+  // Apply dark mode class to document
+  useEffect(() => {
+    if (isDarkMode) {
+      document.documentElement.classList.add('dark');
+    } else {
+      document.documentElement.classList.remove('dark');
+    }
+  }, [isDarkMode]);
 
   const activeCount =
     (isRunHistoryPinned ? 1 : 0) +
@@ -30,7 +42,7 @@ function App() {
     (isReportPinned ? 1 : 0);
   const isDoubleActive = activeCount === 2;
 
-  // Form inputs
+  //  Form inputs
   const [tool, setTool] = useState<AutomationTool>('playwright');
   const [browser, setBrowser] = useState<string>('chromium');
   const [browsers, setBrowsers] = useState<string[]>(['chromium', 'firefox', 'webkit']);
@@ -561,7 +573,7 @@ function App() {
 
       reportsByFolder.forEach((item) => {
         console.log(`[DEBUG] Report: ${item.report.name}, Hierarchy:`, item.hierarchy);
-        
+
         // Direct reports: hierarchy is empty (index.html is directly under base folder)
         if (item.hierarchy.length === 0) {
           console.log(`[DEBUG] Adding as DIRECT report: ${item.report.name}`);
@@ -723,12 +735,22 @@ function App() {
     }
   };
 
+
   return (
     <div className="h-screen w-screen overflow-hidden bg-background pt-2 flex flex-col">
       <main className="max-w-[1500px] w-full mx-auto px-4 pb-2 flex-1 flex flex-col min-h-0">
         <header className="mb-2 px-2 flex items-center justify-between text-center w-full flex-shrink-0">
-          <div className="flex-1" />
-          <h1 className="text-2xl font-extrabold tracking-tight text-foreground flex-1">
+          <div className="flex-1 flex justify-start">
+            <button
+              onClick={() => setIsDarkMode(!isDarkMode)}
+              className="text-xs px-3 py-1.5 rounded-md flex items-center gap-1.5 transition-colors bg-secondary text-secondary-foreground hover:bg-secondary/80 border border-border shadow-sm font-medium"
+              title="Toggle Dark Theme"
+            >
+              <span className="text-base">{isDarkMode ? '☀️' : '🌙'}</span>
+              {isDarkMode ? 'Light Mode' : 'Dark Theme'}
+            </button>
+          </div>
+          <h1 className="text-2xl font-bold tracking-tight text-foreground flex-1">
             Automation Suite Runner
           </h1>
           <div className="flex-1 flex justify-end gap-2 pr-2">
@@ -765,13 +787,9 @@ function App() {
           </div>
         </header>
 
-        <div
-          className={`flex flex-col lg:flex-row gap-3 flex-1 min-h-0 w-full ${activeCount === 0 ? 'justify-center' : 'justify-start'
-            }`}
-        >
+        <div className="flex flex-col lg:flex-row gap-3 flex-1 min-h-0 w-full justify-start">
           {/* Always Left: Config & Spec Selection */}
-          <div className={`w-full flex flex-col min-h-0 transition-all duration-300 h-full shrink-0 ${activeCount <= 2 ? 'lg:w-1/2' : 'lg:w-1/3 lg:max-w-[450px] lg:min-w-[350px]'
-            }`}>
+          <div className="w-full flex flex-col min-h-0 transition-all duration-300 h-full shrink-0 lg:w-1/3 lg:max-w-[450px] lg:min-w-[350px]">
 
             {/* Runner Configuration Component Start */}
             <div className="card-section">
@@ -787,7 +805,7 @@ function App() {
                   <div className="flex-1 overflow-y-auto pl-1 pt-1 pr-1 pb-2 flex flex-col min-h-0">
                     {/* ConfigurationPanel Content */}
                     {error && (
-                      <div className="mb-2 p-2 bg-destructive/10 text-destructive text-sm rounded border border-destructive/20">
+                      <div className="mb-2 p-2 bg-[#ff6b6b]/10 text-[#ff6b6b] text-sm rounded border border-destructive/20">
                         {error}
                       </div>
                     )}
@@ -830,7 +848,7 @@ function App() {
                               onChange={(e) => setRepoFolder(e.target.value)}
                               placeholder="e.g., E:\\AutomationSuitRunner"
                               disabled={running}
-                              className="flex h-8 w-full rounded-md border border-input bg-transparent px-3 py-1 text-sm ring-offset-background file:border-0 file:bg-transparent file:text-sm file:font-medium placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 font-mono text-xs"
+                              className="flex h-8 w-full rounded-md border border-input bg-transparent px-3 py-1 text-sm ring-offset-background file:border-0 file:bg-transparent file:text-sm file:font-medium placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 font-mono text-sm"
                             />
                           </div>
 
@@ -845,14 +863,14 @@ function App() {
                               onChange={(e) => setPattern(e.target.value)}
                               placeholder="e.g., **/*.spec.ts"
                               disabled={running}
-                              className="flex h-8 w-full rounded-md border border-input bg-transparent px-3 py-1 text-sm ring-offset-background file:border-0 file:bg-transparent file:text-sm file:font-medium placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 font-mono text-xs"
+                              className="flex h-8 w-full rounded-md border border-input bg-transparent px-3 py-1 text-sm ring-offset-background file:border-0 file:bg-transparent file:text-sm file:font-medium placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 font-mono text-sm"
                             />
                           </div>
 
                           <button
                             onClick={handleFetchSpecs}
                             disabled={!repoFolder || loading || running}
-                            className="inline-flex items-center justify-center whitespace-nowrap rounded-md text-sm ring-offset-background transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 w-full gradient-button text-primary-foreground font-bold tracking-wider py-2"
+                            className="inline-flex items-center justify-center whitespace-nowrap rounded-md text-sm ring-offset-background transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 w-full gradient-button text-primary-foreground font-semibold py-2"
                           >
                             {loading ? 'Fetching...' : '🔍 Fetch Specs'}
                           </button>
@@ -867,13 +885,13 @@ function App() {
                             <span className="text-base shrink-0 mt-0.5">🍪</span>
                             <div>
                               <p className="text-xs font-semibold text-primary">Git Snapshot Mode</p>
-                              <p className="text-[10px] text-muted-foreground mt-0.5">Fetch a read-only snapshot of a Git repository and execute tests without cloning </p>
+                              <p className="text-xs text-muted-foreground mt-0.5">Fetch a read-only snapshot of a Git repository and execute tests without cloning </p>
                             </div>
                           </div>
 
                           {/* Git Repo URL */}
                           <div>
-                            <label htmlFor="gitRepositoryUrl" className="text-sm font-semibold text-foreground mb-2 flex items-center gap-1.5">
+                            <label htmlFor="gitRepositoryUrl" className="text-sm font-medium text-foreground mb-2 flex items-center gap-1.5">
                               🔗 Git Repository URL :
                             </label>
                             <div className="flex gap-2">
@@ -888,7 +906,7 @@ function App() {
                                 }}
                                 placeholder="e.g., https://github.com/user/"
                                 disabled={running}
-                                className="flex h-9 w-full rounded-md border border-input bg-muted/30 px-3 py-1 text-sm ring-offset-background placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 font-mono text-xs flex-1"
+                                className="flex h-9 w-full rounded-md border border-input bg-muted/30 px-3 py-1 text-sm ring-offset-background placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 font-mono text-sm flex-1"
                               />
                               <button
                                 onClick={handleFetchBranches}
@@ -898,11 +916,11 @@ function App() {
                                 {loadingBranches ? 'Loading...' : '🔄 Get Branches'}
                               </button>
                             </div>
-                            <p className="text-[10px] text-muted-foreground italic mt-0.5">
+                            <p className="text-xs text-muted-foreground italic mt-0.5">
                               Supports HTTPS URLs (SSH not supported in snapshot mode)
                             </p>
                             {branchError && (
-                              <p className="text-[10px] text-destructive mt-1 flex items-center gap-1">❌ {branchError}</p>
+                              <p className="text-xs text-destructive mt-1 flex items-center gap-1">❌ {branchError}</p>
                             )}
                           </div>
 
@@ -932,10 +950,10 @@ function App() {
                                 onChange={(e) => setGitBranch(e.target.value)}
                                 placeholder="e.g., main, develop (auto-detected if empty)"
                                 disabled={running}
-                                className="flex h-8 w-full rounded-md border border-input bg-transparent px-3 py-1 text-sm ring-offset-background placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 font-mono text-xs"
+                                className="flex h-8 w-full rounded-md border border-input bg-transparent px-3 py-1 text-sm ring-offset-background placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 font-mono text-sm"
                               />
                             )}
-                            <p className="text-[10px] text-muted-foreground mt-0.5">
+                            <p className="text-xs text-muted-foreground mt-0.5">
                               {gitBranches.length > 0
                                 ? `${gitBranches.length} branches available`
                                 : 'Click "Get Branches" to fetch available branches'}
@@ -954,7 +972,7 @@ function App() {
                               onChange={(e) => setGitPattern(e.target.value)}
                               placeholder="e.g., **/*.spec.ts"
                               disabled={running}
-                              className="flex h-8 w-full rounded-md border border-input bg-transparent px-3 py-1 text-sm ring-offset-background placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 font-mono text-xs"
+                              className="flex h-8 w-full rounded-md border border-input bg-transparent px-3 py-1 text-sm ring-offset-background placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 font-mono text-sm"
                             />
                           </div>
 
@@ -962,7 +980,7 @@ function App() {
                           <button
                             onClick={handleRun}
                             disabled={!gitRepositoryUrl || running || loading}
-                            className="inline-flex items-center justify-center whitespace-nowrap rounded-md text-sm ring-offset-background transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 w-full gradient-button text-primary-foreground font-bold tracking-wider py-2"
+                            className="inline-flex items-center justify-center whitespace-nowrap rounded-md text-sm ring-offset-background transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 w-full gradient-button text-primary-foreground font-semibold py-2"
                           >
                             {running ? (
                               <><span className="inline-block w-3 h-3 border-2 border-current border-t-transparent rounded-full animate-spin mr-1.5" /> Executing...</>
@@ -1081,10 +1099,10 @@ function App() {
                             {/* Fully Parallel Execution Block */}
                             <div className="p-2.5 rounded-lg border border-border bg-card space-y-2 border-t-2 border-t-primary/20 shadow-sm mt-4">
                               <div className="flex flex-col">
-                                <span className="text-base font-medium text-foreground block">
+                                <span className="text-sm font-medium text-foreground block">
                                   Fully Parallel Execution :
                                 </span>
-                                <div className="mt-1">
+                                <div className="mt-1 text-sm text-muted-foreground">
                                   {renderFullyParallelStatus()}
                                 </div>
                               </div>
@@ -1093,10 +1111,10 @@ function App() {
                             {/* Workers Block */}
                             <div className="p-2.5 rounded-lg border border-border bg-card space-y-3 border-t-2 border-t-primary/20 shadow-sm mt-4">
                               <div className="flex flex-col">
-                                <span className="text-base font-medium text-foreground block">
+                                <span className="text-sm font-medium text-foreground block">
                                   Workers :
                                 </span>
-                                <div className="mt-1">
+                                <div className="mt-1 text-sm text-muted-foreground">
                                   {renderWorkersStatus()}
                                 </div>
                               </div>
@@ -1139,10 +1157,10 @@ function App() {
                                           />
                                         </div>
                                         <p className="text-xs text-muted-foreground leading-tight flex-1 border-l border-border/50 pl-3">
-                                          <span className="text-destructive font-medium flex items-center gap-1">
+                                          <span className={`font-medium flex items-center gap-1 transition-colors ${workersOverride === 1 ? 'text-[#ff6b6b]' : 'text-muted-foreground/80'}`}>
                                             Setting workers to 1 disables parallel execution
                                           </span>
-                                          {workersError && <span className="workers-error text-destructive block mt-1">{workersError}</span>}
+                                          {workersError && <span className="workers-error text-[#ff6b6b] block mt-1">{workersError}</span>}
                                         </p>
                                       </div>
                                     )}
@@ -1163,7 +1181,7 @@ function App() {
                     <button
                       onClick={handleRun}
                       disabled={!selectedSpec || running}
-                      className="inline-flex items-center justify-center whitespace-nowrap rounded-md text-sm ring-offset-background transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 w-full gradient-button text-primary-foreground font-bold tracking-wider py-2">
+                      className="inline-flex items-center justify-center whitespace-nowrap rounded-md text-sm ring-offset-background transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 w-full gradient-button text-primary-foreground font-semibold py-2">
                       {running ? 'Running...' : '▶️ Run Test'}
                     </button>
                   </div>
@@ -1232,14 +1250,14 @@ function App() {
                         </div>
                         {selectedRunDetails && (
                           <div className="border-t border-border pt-2 mt-2 shrink-0">
-                            <h3 className="text-sm font-semibold text-foreground mb-2 flex items-center gap-1.5">
+                            <h3 className="text-sm font-medium text-foreground mb-2 flex items-center gap-1.5">
                               <span className="text-base">📌</span> Run Details
                             </h3>
                             <div className="space-y-1.5 text-xs">
                               {/* Row 1: Run ID full width */}
                               <div className="flex gap-2 items-center">
                                 <span className="text-muted-foreground shrink-0">Run ID:</span>
-                                <code className="bg-destructive/10 text-destructive px-2 py-0.5 rounded font-mono text-[10px] truncate flex-1">
+                                <code className="bg-[#ff6b6b]/10 text-[#ff6b6b] px-2 py-0.5 rounded font-mono text-sm truncate flex-1">
                                   {selectedRunDetails.runId}
                                 </code>
                               </div>
@@ -1289,7 +1307,7 @@ function App() {
                     </div>
                     {reports.length > 0 && (
                       <section className="mt-2 flex-1 flex flex-col min-h-0 overflow-y-auto overflow-x-hidden pr-1 pb-2 scrollbar-thin scrollbar-thumb-primary/20 hover:scrollbar-thumb-primary/40">
-                        <h2 className="text-sm font-semibold text-foreground mb-3 px-1 flex items-center gap-1.5 opacity-90"><span className="text-lg">📂</span> {Object.keys(organizedReports)[0]} /</h2>
+                        <h2 className="text-sm font-medium text-foreground mb-3 px-1 flex items-center gap-1.5 opacity-90"><span className="text-lg">📂</span> {Object.keys(organizedReports)[0]} /</h2>
                         <div className="space-y-3 px-1">
                           {/* Direct reports (root level) */}
                           {directReports.length > 0 && (
@@ -1301,7 +1319,7 @@ function App() {
                                       <span className="text-muted-foreground group-hover:text-primary/70">📄</span>
                                       {report.name}
                                     </span>
-                                    <small className="text-[10px] text-muted-foreground truncate flex items-center gap-1 mt-0.5 ml-6">
+                                    <small className="text-xs text-muted-foreground truncate flex items-center gap-1 mt-0.5 ml-6">
                                       <span className="opacity-70">🕒</span> {new Date(report.modifiedAt).toLocaleString()}
                                     </small>
                                   </div>
@@ -1329,8 +1347,8 @@ function App() {
                                   ▶
                                 </button>
                                 <span className={`ml-1.5 text-base transition-transform ${expandedFolders.has(folderName) ? 'scale-110' : ''}`}>📁</span>
-                                <span className="ml-2 text-sm font-semibold text-foreground truncate flex-1 group-hover:text-primary transition-colors">{folderName}</span>
-                                <span className="text-[10px] font-medium text-muted-foreground bg-background/80 px-2 py-0.5 rounded-full border border-border/50 shrink-0">{items.length} file{items.length !== 1 ? 's' : ''}</span>
+                                <span className="ml-2 text-sm font-medium text-foreground truncate flex-1 group-hover:text-primary transition-colors">{folderName}</span>
+                                <span className="text-xs font-medium text-muted-foreground bg-background/80 px-2 py-0.5 rounded-full border border-border/50 shrink-0">{items.length} file{items.length !== 1 ? 's' : ''}</span>
                               </div>
 
                               {expandedFolders.has(folderName) && (
@@ -1339,11 +1357,11 @@ function App() {
                                     <div key={`${folderName}-${report.path}`} className="flex items-center justify-between p-2 pl-3 rounded-lg border border-transparent hover:border-border hover:bg-card transition-all group/item">
                                       <div className="flex flex-col min-w-0 mr-2">
                                         <span className="text-sm text-foreground break-all group-hover/item:text-primary transition-colors flex items-center gap-1.5">
-                                          <span className="text-[10px] text-muted-foreground">↳</span>
+                                          <span className="text-xs text-muted-foreground">↳</span>
                                           <span className="text-muted-foreground group-hover/item:text-primary/70">📄</span>
                                           {report.name}
                                         </span>
-                                        <small className="text-[10px] text-muted-foreground truncate ml-6 opacity-80">{new Date(report.modifiedAt).toLocaleString()}</small>
+                                        <small className="text-xs text-muted-foreground truncate ml-6 opacity-80">{new Date(report.modifiedAt).toLocaleString()}</small>
                                       </div>
                                       <button
                                         onClick={() => setSelectedReport(report)}
@@ -1425,12 +1443,12 @@ function App() {
                               <div className="flex items-center gap-2 mb-2 text-sm flex-shrink-0">
                                 <span className="text-muted-foreground">Run Id: </span>
 
-                                <code className="bg-destructive/10 text-destructive px-2 py-0.5 rounded font-mono text-xs">
+                                <code className="bg-[#ff6b6b]/10 text-[#ff6b6b] px-2 py-0.5 rounded font-mono text-sm">
                                   run-id {runId}
                                 </code>
                                 {exitCode !== null && (
-                                  <div className={exitCode === 0 ? "text-success" : "text-destructive"}>
-                                    <span className={`status-badge ${exitCode === 0 ? "bg-success/15 text-success" : "bg-destructive/15 text-destructive"}`}>
+                                  <div className={exitCode === 0 ? "text-success" : "text-[#ff6b6b]"}>
+                                    <span className={`status-badge ${exitCode === 0 ? "bg-success/15 text-success" : "bg-[#ff6b6b]/15 text-[#ff6b6b]"}`}>
                                       Exit Code: {exitCode}
                                     </span>
                                   </div>
@@ -1493,7 +1511,7 @@ function App() {
 
           {/* If 1 or 2 are active (2 columns: Config on left, others stacked on right) */}
           {activeCount > 0 && activeCount < 3 && (
-            <div className="w-full h-full flex flex-col gap-3 min-h-0 shrink-0 transition-all duration-300 lg:w-1/2">
+            <div className="w-full h-full flex flex-col gap-3 min-h-0 shrink-0 transition-all duration-300 flex-1">
               {isRunHistoryPinned && (
                 <div className={`flex flex-col min-h-0 order-first ${isDoubleActive ? 'h-1/2' : 'h-full'}`}>
 
@@ -1548,14 +1566,14 @@ function App() {
                         </div>
                         {selectedRunDetails && (
                           <div className="border-t border-border pt-2 mt-2 shrink-0">
-                            <h3 className="text-sm font-semibold text-foreground mb-2 flex items-center gap-1.5">
+                            <h3 className="text-sm font-medium text-foreground mb-2 flex items-center gap-1.5">
                               <span className="text-base">📌</span> Run Details
                             </h3>
                             <div className="space-y-1.5 text-xs">
                               {/* Row 1: Run ID full width */}
                               <div className="flex gap-2 items-center">
                                 <span className="text-muted-foreground shrink-0">Run ID:</span>
-                                <code className="bg-destructive/10 text-destructive px-2 py-0.5 rounded font-mono text-[10px] truncate flex-1">
+                                <code className="bg-[#ff6b6b]/10 text-[#ff6b6b] px-2 py-0.5 rounded font-mono text-sm truncate flex-1">
                                   {selectedRunDetails.runId}
                                 </code>
                               </div>
@@ -1607,7 +1625,7 @@ function App() {
                     </div>
                     {reports.length > 0 && (
                       <section className="mt-2 flex-1 flex flex-col min-h-0 overflow-y-auto pr-1 pb-2 scrollbar-thin scrollbar-thumb-primary/20 hover:scrollbar-thumb-primary/40">
-                        <h2 className="text-sm font-semibold text-foreground mb-3 px-1 flex items-center gap-1.5 opacity-90"><span className="text-lg">📂</span> {Object.keys(organizedReports)[0]} /</h2>
+                        <h2 className="text-sm font-medium text-foreground mb-3 px-1 flex items-center gap-1.5 opacity-90"><span className="text-lg">📂</span> {Object.keys(organizedReports)[0]} /</h2>
                         <div className="space-y-3 px-1">
                           {/* Direct reports (root level) */}
                           {directReports.length > 0 && (
@@ -1619,7 +1637,7 @@ function App() {
                                       <span className="text-muted-foreground group-hover:text-primary/70">📄</span>
                                       {report.name}
                                     </span>
-                                    <small className="text-[10px] text-muted-foreground truncate flex items-center gap-1 mt-0.5 ml-6">
+                                    <small className="text-xs text-muted-foreground truncate flex items-center gap-1 mt-0.5 ml-6">
                                       <span className="opacity-70">🕒</span> {new Date(report.modifiedAt).toLocaleString()}
                                     </small>
                                   </div>
@@ -1647,8 +1665,8 @@ function App() {
                                   ▶
                                 </button>
                                 <span className={`ml-1.5 text-base transition-transform ${expandedFolders.has(folderName) ? 'scale-110' : ''}`}>📁</span>
-                                <span className="ml-2 text-sm font-semibold text-foreground truncate flex-1 group-hover:text-primary transition-colors">{folderName}</span>
-                                <span className="text-[10px] font-medium text-muted-foreground bg-background/80 px-2 py-0.5 rounded-full border border-border/50 shrink-0">{items.length} file{items.length !== 1 ? 's' : ''}</span>
+                                <span className="ml-2 text-sm font-medium text-foreground truncate flex-1 group-hover:text-primary transition-colors">{folderName}</span>
+                                <span className="text-xs font-medium text-muted-foreground bg-background/80 px-2 py-0.5 rounded-full border border-border/50 shrink-0">{items.length} file{items.length !== 1 ? 's' : ''}</span>
                               </div>
 
                               {expandedFolders.has(folderName) && (
@@ -1657,11 +1675,11 @@ function App() {
                                     <div key={`${folderName}-${report.path}`} className="flex items-center justify-between p-2 pl-3 rounded-lg border border-transparent hover:border-border hover:bg-card transition-all group/item">
                                       <div className="flex flex-col min-w-0 mr-2">
                                         <span className="text-sm text-foreground break-all group-hover/item:text-primary transition-colors flex items-center gap-1.5">
-                                          <span className="text-[10px] text-muted-foreground">↳</span>
+                                          <span className="text-xs text-muted-foreground">↳</span>
                                           <span className="text-muted-foreground group-hover/item:text-primary/70">📄</span>
                                           {report.name}
                                         </span>
-                                        <small className="text-[10px] text-muted-foreground truncate ml-6 opacity-80">{new Date(report.modifiedAt).toLocaleString()}</small>
+                                        <small className="text-xs text-muted-foreground truncate ml-6 opacity-80">{new Date(report.modifiedAt).toLocaleString()}</small>
                                       </div>
                                       <button
                                         onClick={() => setSelectedReport(report)}
@@ -1742,12 +1760,12 @@ function App() {
                                 <div className="flex items-center gap-2 mb-2 text-sm flex-shrink-0">
                                   <span className="text-muted-foreground">Run Id: </span>
 
-                                  <code className="bg-destructive/10 text-destructive px-2 py-0.5 rounded font-mono text-xs">
+                                  <code className="bg-[#ff6b6b]/10 text-[#ff6b6b] px-2 py-0.5 rounded font-mono text-sm">
                                     run-id {runId}
                                   </code>
                                   {exitCode !== null && (
-                                    <div className={exitCode === 0 ? "text-success" : "text-destructive"}>
-                                      <span className={`status-badge ${exitCode === 0 ? "bg-success/15 text-success" : "bg-destructive/15 text-destructive"}`}>
+                                    <div className={exitCode === 0 ? "text-success" : "text-[#ff6b6b]"}>
+                                      <span className={`status-badge ${exitCode === 0 ? "bg-success/15 text-success" : "bg-[#ff6b6b]/15 text-[#ff6b6b]"}`}>
                                         Exit Code: {exitCode}
                                       </span>
                                     </div>

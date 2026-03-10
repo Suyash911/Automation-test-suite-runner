@@ -127,7 +127,11 @@
   }
 
   .terminal-output {
-    @apply bg-foreground text-background rounded-lg font-mono text-xs leading-relaxed overflow-hidden;
+    @apply rounded-lg font-mono text-xs leading-relaxed overflow-hidden;
+    background-color: hsl(230 25% 10%);
+    /* Fixed dark background */
+    color: hsl(230 25% 97%);
+    /* Fixed light text */
   }
 
   .status-badge {
